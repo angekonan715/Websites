@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { answerChat, type ChatTurn } from "@/lib/chatAnswers";
 import { answerWithAi, chatAiEnabled } from "@/lib/chatAi";
-import { getDestinations } from "@/lib/store";
+import { getCampaigns, getDestinations, getHistoryTrips } from "@/lib/store";
 
 export const runtime = "nodejs";
 
@@ -45,6 +45,7 @@ export async function POST(request: Request) {
     return NextResponse.json(publicAnswer);
   }
 
-  const ai = await answerWithAi(message, trips, history);
+  const [past, campaigns] = await Promise.all([getHistoryTrips(), getCampaigns()]);
+  const ai = await answerWithAi(message, { trips, past, campaigns }, history);
   return NextResponse.json(ai);
 }
