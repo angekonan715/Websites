@@ -31,6 +31,8 @@ Après connexion admin, ouvrez [http://localhost:3000/admin](http://localhost:30
 
 Mot de passe oublié : [Connexion → Mot de passe oublié](http://localhost:3000/connexion/mot-de-passe-oublie). En local, SMTP Zoho fonctionne. Sur Railway Hobby, SMTP est bloqué : ajoutez `RESEND_API_KEY`. Sur Railway Pro, `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` suffisent.
 
+Le chat du site répond d’abord avec les règles + voyages Admin. S’il ne sait pas, et si `OPENAI_API_KEY` est défini (fichier `.env.local` en local, Variables Railway en ligne), une petite requête OpenAI peut compléter. `CHAT_AI=0` désactive l’IA. La clé ne va pas dans Git. Un déploiement n’écrase pas le CMS.
+
 ## Ajouter des images et des vidéos
 
 Déposez vos fichiers dans `public/` :

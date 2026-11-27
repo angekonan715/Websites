@@ -5,6 +5,7 @@ export type ChatAnswer = {
   reply: string;
   offerWhatsApp: boolean;
   showMenu?: boolean;
+  needsAi?: boolean;
 };
 
 export function whatsappChatUrl(question?: string) {
@@ -167,6 +168,7 @@ export function answerChat(question: string, trips: Destination[]): ChatAnswer {
   }
 
   return {
+    needsAi: true,
     offerWhatsApp: true,
     reply: [
       "Je n’ai pas cette information avec certitude.",

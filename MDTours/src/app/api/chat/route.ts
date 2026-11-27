@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { answerChat } from "@/lib/chatAnswers";
+import { answerWithAi, chatAiEnabled } from "@/lib/chatAi";
 import { getDestinations } from "@/lib/store";
 
 export const runtime = "nodejs";
@@ -21,5 +22,12 @@ export async function POST(request: Request) {
   }
 
   const trips = await getDestinations();
-  return NextResponse.json(answerChat(message, trips));
+  const answer = answerChat(message, trips);
+  if (!answer.needsAi || !chatAiEnabled()) {
+    const { needsAi: _needsAi, ...publicAnswer } = answer;
+    return NextResponse.json(publicAnswer);
+  }
+
+  const ai = await answerWithAi(message, trips);
+  return NextResponse.json(ai);
 }
