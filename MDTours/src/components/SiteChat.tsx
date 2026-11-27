@@ -16,7 +16,7 @@ type ChatMessage = {
 const welcome: ChatMessage = {
   id: 1,
   from: "bot",
-  text: "Bonjour, je peux vous renseigner sur nos voyages.",
+  text: "Bonjour ! Dites-moi ce que vous cherchez, ou choisissez une suggestion.",
 };
 
 const quickReplies = ["Nos voyages", "Prix et dates", "Documents"];
@@ -49,6 +49,10 @@ export default function SiteChat() {
     if (!trimmed || busy) return;
 
     const userMessage: ChatMessage = { id: Date.now(), from: "user", text: trimmed };
+    const history = [...messages, userMessage].slice(-10).map((item) => ({
+      from: item.from,
+      text: item.text,
+    }));
     setMessages((current) => [...current, userMessage]);
     setDraft("");
     setAtMenu(false);
@@ -58,7 +62,7 @@ export default function SiteChat() {
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: trimmed }),
+        body: JSON.stringify({ message: trimmed, history }),
       });
       const data = (await response.json()) as {
         reply?: string;
@@ -118,7 +122,7 @@ export default function SiteChat() {
           <header className="flex items-center justify-between bg-navy px-4 py-3 text-white">
             <div>
               <p className="font-editorial text-lg leading-tight">MD Tours</p>
-              <p className="mt-0.5 text-xs text-white/70">Posez une question</p>
+              <p className="mt-0.5 text-xs text-white/70">On discute de vos voyages</p>
             </div>
             <button
               type="button"
@@ -181,7 +185,7 @@ export default function SiteChat() {
                   ))}
                 </div>
                 <p className="px-0.5 pt-2 text-[11px] leading-snug text-navy/55">
-                  Plus tard, tapez « menu » pour revenir ici.
+                  Vous pouvez aussi écrire comme à un conseiller. « menu » ramène ici.
                 </p>
               </div>
             ) : null}

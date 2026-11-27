@@ -8,6 +8,11 @@ export type ChatAnswer = {
   needsAi?: boolean;
 };
 
+export type ChatTurn = {
+  from: "bot" | "user";
+  text: string;
+};
+
 export function whatsappChatUrl(question?: string) {
   const digits = agencyContact.whatsapp.replace(/\D/g, "");
   const body = question?.trim()
@@ -27,11 +32,15 @@ function hasAny(haystack: string, needles: string[]) {
   return needles.some((needle) => haystack.includes(needle));
 }
 
-export function isMenuRequest(question: string) {
-  const q = normalize(question)
+function compact(question: string) {
+  return normalize(question)
     .replace(/[?!.,]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+export function isMenuRequest(question: string) {
+  const q = compact(question);
   return (
     q === "menu" ||
     q === "le menu" ||
@@ -41,6 +50,38 @@ export function isMenuRequest(question: string) {
     q.includes("retour au menu") ||
     q.includes("revenir au menu")
   );
+}
+
+function isExactCatalogRequest(question: string) {
+  const q = compact(question);
+  return [
+    "nos voyages",
+    "voyage",
+    "voyages",
+    "prix",
+    "prix et dates",
+    "tarif",
+    "tarifs",
+    "dates",
+  ].includes(q);
+}
+
+function isExactDocumentsRequest(question: string) {
+  const q = compact(question);
+  return q === "documents" || q === "document";
+}
+
+function isExplicitHumanRequest(question: string) {
+  const q = compact(question);
+  return hasAny(q, [
+    "conseiller",
+    "whatsapp",
+    "parler a un",
+    "vous contacter",
+    "votre telephone",
+    "votre numero",
+    "appeler",
+  ]);
 }
 
 function tripLine(trip: Destination) {
@@ -58,18 +99,17 @@ function tripsAnswer(trips: Destination[]): ChatAnswer {
     return {
       offerWhatsApp: true,
       reply:
-        "Aucun voyage n’est publié pour le moment. Un conseiller MD Tours peut vous renseigner sur WhatsApp.",
+        "Aucun séjour n’est publié pour le moment. Un conseiller peut vous renseigner sur WhatsApp, via l’icône en haut du site.",
     };
   }
   return {
     offerWhatsApp: false,
     reply: [
-      "Voici nos séjours actuellement proposés :",
+      "Voici nos séjours du moment :",
       "",
       ...trips.map(tripLine),
       "",
-      "Détail et inscription : voyagezmdtours.com/voyages",
-      "La réservation se fait sur le site, pas dans ce chat.",
+      "Pour le détail et l’inscription, ouvrez la page du voyage sur le site.",
     ].join("\n"),
   };
 }
@@ -81,7 +121,7 @@ export function answerChat(question: string, trips: Destination[]): ChatAnswer {
     return {
       offerWhatsApp: false,
       showMenu: true,
-      reply: "Voici le menu. Choisissez une question, ou écrivez la vôtre.",
+      reply: "Bien sûr. Que souhaitez-vous voir ?",
     };
   }
 
@@ -99,8 +139,8 @@ export function answerChat(question: string, trips: Destination[]): ChatAnswer {
     return {
       offerWhatsApp: false,
       reply: [
-        "Ne communiquez jamais de mot de passe ni de numéro de carte dans ce chat.",
-        "MD Tours ne vous demandera un paiement que par le WhatsApp ou le téléphone indiqués dans l’en-tête du site.",
+        "Pour votre sécurité, n’écrivez jamais de mot de passe ni de numéro de carte ici.",
+        "MD Tours ne demande un paiement que par le WhatsApp ou le téléphone indiqués en haut du site.",
       ].join("\n"),
     };
   }
@@ -109,38 +149,34 @@ export function answerChat(question: string, trips: Destination[]): ChatAnswer {
     return {
       offerWhatsApp: false,
       reply: [
-        "Ce chat ne prend pas de paiement et ne donne pas d’instructions d’envoi d’argent.",
-        "Inscrivez-vous sur la page du voyage. Un conseiller MD Tours vous contacte ensuite par le WhatsApp ou le téléphone de l’en-tête.",
+        "Je ne peux pas encaisser dans ce chat, c’est volontaire : ça protège vos informations.",
+        "Inscrivez-vous sur la page du voyage. Ensuite, un conseiller MD Tours vous indique le paiement par WhatsApp ou téléphone.",
       ].join("\n"),
     };
   }
 
-  if (hasAny(q, ["confirme", "confirmé", "reservé", "réservé", "je suis inscrit", "ma reservation", "ma réservation"])) {
+  if (hasAny(q, ["je suis inscrit", "ma reservation", "ma réservation", "confirme ma", "confirmer ma"])) {
     return {
       offerWhatsApp: false,
       reply: [
-        "Ce chat ne confirme pas une réservation.",
-        "Inscrivez-vous sur le site, puis suivez votre dossier dans « Mes réservations » après connexion.",
-        "Un conseiller confirme le paiement et la suite par le WhatsApp de l’en-tête.",
+        "Je ne peux pas valider un dossier depuis le chat.",
+        "Connectez-vous à « Mes réservations » pour suivre votre inscription, ou écrivez-nous via l’icône WhatsApp en haut du site.",
       ].join("\n"),
     };
   }
 
-  if (hasAny(q, ["conseiller", "whatsapp", "contact", "telephone", "appeler", "humain"])) {
+  if (isExplicitHumanRequest(question)) {
     return {
       offerWhatsApp: true,
       reply: [
-        "Un conseiller MD Tours vous répond par WhatsApp ou par téléphone.",
-        "",
+        "Avec plaisir. Un conseiller MD Tours vous répond sur WhatsApp ou par téléphone.",
         `WhatsApp / tél. : ${agencyContact.phone}`,
         `Email : ${agencyContact.email}`,
-        "",
-        "Dites-lui le voyage qui vous intéresse. Ce chat ne prend pas de paiement.",
       ].join("\n"),
     };
   }
 
-  if (hasAny(q, ["document", "passeport", "passport", "visa", "vaccin", "carnet"])) {
+  if (isExactDocumentsRequest(question)) {
     const fromTrips = trips
       .map((trip) => trip.description ?? "")
       .join(" ")
@@ -154,25 +190,18 @@ export function answerChat(question: string, trips: Destination[]): ChatAnswer {
         needsPassport ? "• Passeport (ou pièce d’identité selon le voyage)" : "• Une pièce d’identité valide",
         needsYellow ? "• Carnet de vaccination (souvent fièvre jaune)" : "• Vérifiez le carnet de vaccination sur la fiche du voyage",
         "",
-        "Le détail figure sur chaque page voyage. Un conseiller confirmera avant le départ.",
+        "Le détail figure sur chaque page voyage. Un conseiller confirme avant le départ.",
       ].join("\n"),
     };
   }
 
-  if (hasAny(q, ["prix", "tarif", "cout", "coût", "combien", "date", "quand", "duree", "durée"])) {
-    return tripsAnswer(trips);
-  }
-
-  if (hasAny(q, ["voyage", "sejour", "séjour", "destination", "ghana", "senegal", "sénégal", "offre"])) {
+  if (isExactCatalogRequest(question)) {
     return tripsAnswer(trips);
   }
 
   return {
     needsAi: true,
-    offerWhatsApp: true,
-    reply: [
-      "Je n’ai pas cette information avec certitude.",
-      "Un conseiller MD Tours peut vous répondre sur WhatsApp.",
-    ].join("\n"),
+    offerWhatsApp: false,
+    reply: "",
   };
 }
