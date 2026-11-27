@@ -1,55 +1,55 @@
 [
   {
     "id": "bateau-2026-08-22",
-    "title": "Excursion en bateau",
-    "location": "Ghana",
     "date": "2026-08-22",
-    "description": "Sortie du jour : le groupe MD Tours à bord, gilets de sauvetage et bonne humeur sous le soleil.",
+    "title": "Excursion en bateau",
     "images": [
       "/images/excursion-bateau-2026-08-22.png"
-    ]
+    ],
+    "location": "Ghana",
+    "description": "Sortie du jour : le groupe MD Tours à bord, gilets de sauvetage et bonne humeur sous le soleil."
   },
   {
     "id": "boti-2026",
-    "title": "Chutes de Boti",
-    "location": "Boti, Ghana",
     "date": "2026-05-04",
-    "description": "Randonnée, cascade et pause nature au cœur de la forêt.",
+    "title": "Chutes de Boti",
     "images": [
       "/images/boti-waterfall.png"
-    ]
+    ],
+    "location": "Boti, Ghana",
+    "description": "Randonnée, cascade et pause nature au cœur de la forêt."
   },
   {
     "id": "mole-2026",
-    "title": "Safari Mole",
-    "location": "Mole National Park, Ghana",
     "date": "2026-03-21",
-    "description": "Observation des éléphants et de la savane, un grand moment pour le groupe.",
+    "title": "Safari Mole",
     "images": [
       "/images/mole-national-park.png",
       "/images/waterfall.png"
-    ]
+    ],
+    "location": "Mole National Park, Ghana",
+    "description": "Observation des éléphants et de la savane, un grand moment pour le groupe."
   },
   {
     "id": "cape-coast-2026",
-    "title": "Cape Coast Heritage",
-    "location": "Cape Coast, Ghana",
     "date": "2026-02-08",
-    "description": "Visite des forts, rencontre avec des guides locaux et souvenirs en images.",
+    "title": "Cape Coast Heritage",
     "images": [
       "/images/cape-coast.png"
-    ]
+    ],
+    "location": "Cape Coast, Ghana",
+    "description": "Visite des forts, rencontre avec des guides locaux et souvenirs en images."
   },
   {
     "id": "accra-2025",
-    "title": "Week-end à Accra",
-    "location": "Accra, Ghana",
     "date": "2025-11-12",
-    "description": "City tour, Independence Arch et soirée en bord de mer avec un groupe MD Tours.",
+    "title": "Week-end à Accra",
     "images": [
       "/images/accra.png",
       "/images/kwame-nkrumah.png",
       "/images/beach.png"
-    ]
+    ],
+    "location": "Accra, Ghana",
+    "description": "City tour, Independence Arch et soirée en bord de mer avec un groupe MD Tours."
   }
 ]

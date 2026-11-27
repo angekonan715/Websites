@@ -1,45 +1,45 @@
 [
   {
     "id": "t1",
-    "userId": "seed",
-    "authorName": "Awa K.",
-    "tripTitle": "Accra City Escape",
-    "rating": 5,
-    "message": "Organisation parfaite du début à la fin. MD Tours nous a fait vivre Accra autrement, avec chaleur et professionnalisme.",
-    "status": "approved",
-    "inviteToken": "seed",
-    "createdAt": "2026-03-12T10:00:00.000Z",
     "images": [
       "/images/accra.png",
       "/images/kwame-nkrumah.png"
-    ]
+    ],
+    "rating": 5,
+    "status": "approved",
+    "userId": "seed",
+    "message": "Organisation parfaite du début à la fin. MD Tours nous a fait vivre Accra autrement, avec chaleur et professionnalisme.",
+    "createdAt": "2026-03-12T10:00:00.000Z",
+    "tripTitle": "Accra City Escape",
+    "authorName": "Awa K.",
+    "inviteToken": "seed"
   },
   {
     "id": "t2",
-    "userId": "seed",
-    "authorName": "Jean-Marc D.",
-    "tripTitle": "Safari Mole",
-    "rating": 5,
-    "message": "Le safari à Mole restera un souvenir inoubliable. Encadrement rassurant et moments magiques avec les éléphants.",
-    "status": "approved",
-    "inviteToken": "seed",
-    "createdAt": "2026-05-02T10:00:00.000Z",
     "images": [
       "/images/mole-national-park.png"
-    ]
+    ],
+    "rating": 5,
+    "status": "approved",
+    "userId": "seed",
+    "message": "Le safari à Mole restera un souvenir inoubliable. Encadrement rassurant et moments magiques avec les éléphants.",
+    "createdAt": "2026-05-02T10:00:00.000Z",
+    "tripTitle": "Safari Mole",
+    "authorName": "Jean-Marc D.",
+    "inviteToken": "seed"
   },
   {
     "id": "t3",
-    "userId": "seed",
-    "authorName": "Fatou B.",
-    "tripTitle": "Cape Coast Heritage",
-    "rating": 4.8,
-    "message": "Un voyage émouvant et très bien accompagné. Merci à l’équipe MD Tours pour l’écoute et les explications sur place.",
-    "status": "approved",
-    "inviteToken": "seed",
-    "createdAt": "2026-06-18T10:00:00.000Z",
     "images": [
       "/images/cape-coast.png"
-    ]
+    ],
+    "rating": 4.8,
+    "status": "approved",
+    "userId": "seed",
+    "message": "Un voyage émouvant et très bien accompagné. Merci à l’équipe MD Tours pour l’écoute et les explications sur place.",
+    "createdAt": "2026-06-18T10:00:00.000Z",
+    "tripTitle": "Cape Coast Heritage",
+    "authorName": "Fatou B.",
+    "inviteToken": "seed"
   }
 ]

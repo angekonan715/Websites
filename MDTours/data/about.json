@@ -5,14 +5,14 @@
   "blocks": [
     {
       "id": "intro",
-      "type": "paragraph",
       "text": "MD Tours est née d’une conviction simple : l’Afrique se vit intensément quand le voyage est préparé avec soin. Nous organisons des expériences au Ghana et en Afrique de l’Ouest — villes, patrimoine, nature et rencontres — pour des voyageurs qui veulent plus qu’un séjour standard.",
+      "type": "paragraph",
       "caption": ""
     },
     {
       "id": "suivi",
-      "type": "paragraph",
       "text": "Notre équipe s’occupe des itinéraires, des hébergements, des transferts et du suivi. Vous restez libres de savourer le moment ; nous veillons à ce que chaque étape soit claire, sûre et mémorable.",
+      "type": "paragraph",
       "caption": ""
     }
   ],
