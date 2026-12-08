@@ -5,18 +5,20 @@ import { useRouter } from "next/navigation";
 import {
   BedDouble,
   Building2,
-  Calendar,
+  Bus,
   Car,
+  CarFront,
   Check,
   ChevronDown,
   ClipboardList,
   Home,
   MapPin,
   Minus,
+  Plane,
   Plus,
+  TrainFront,
   UserCheck,
   UserX,
-  Users,
   X,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
@@ -46,11 +48,26 @@ const lodgingIcons = {
   three_rooms: Building2,
 } as const;
 
+const vehicleIcons = {
+  berline: Car,
+  suv: CarFront,
+  minibus: Bus,
+} as const;
+
 const guideIcons = {
   none: UserX,
   planning: ClipboardList,
   with_guide: UserCheck,
 } as const;
+
+const transferChoices: {
+  id: TransferPlace;
+  label: string;
+  Icon: typeof Plane;
+}[] = [
+  { id: "airport", label: "Aéroport", Icon: Plane },
+  { id: "station", label: "Gare", Icon: TrainFront },
+];
 
 function lineKey(line: QuoteLine) {
   return line.id ?? line.label;
@@ -305,31 +322,127 @@ function Stepper({
   onChange: (value: number) => void;
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-2xl border border-gray-100 bg-white px-3 py-3 sm:px-4 sm:py-4">
+    <div className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 bg-white px-3 py-2.5">
       <div className="min-w-0">
-        <p className="font-semibold text-navy">{label}</p>
-        <p className="mt-0.5 text-xs text-gray-500">{hint}</p>
+        <p className="text-sm font-semibold text-navy">{label}</p>
+        <p className="mt-0.5 text-[11px] text-gray-500">{hint}</p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         <button
           type="button"
           aria-label={`Retirer : ${label}`}
           onClick={() => onChange(Math.max(0, value - 1))}
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-navy hover:border-gold hover:text-gold"
+          className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 text-navy hover:border-gold hover:text-gold"
         >
           <Minus className="h-4 w-4" />
         </button>
-        <span className="w-8 text-center text-lg font-bold text-navy">{value}</span>
+        <span className="w-7 text-center text-base font-bold text-navy">{value}</span>
         <button
           type="button"
           aria-label={`Ajouter : ${label}`}
           onClick={() => onChange(Math.min(20, value + 1))}
-          className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 text-navy hover:border-gold hover:text-gold"
+          className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-200 text-navy hover:border-gold hover:text-gold"
         >
           <Plus className="h-4 w-4" />
         </button>
       </div>
     </div>
+  );
+}
+
+function ProgressNav({
+  steps,
+}: {
+  steps: { id: string; label: string; done: boolean }[];
+}) {
+  const current = steps.findIndex((step) => !step.done);
+  return (
+    <ol className="flex gap-1.5 overflow-x-auto pb-1">
+      {steps.map((step, index) => {
+        const active = current === -1 ? index === steps.length - 1 : index === current;
+        return (
+          <li key={step.id} className="min-w-0 flex-1">
+            <a
+              href={`#${step.id}`}
+              className={`flex items-center justify-center gap-1.5 rounded-full px-2.5 py-2 text-[10px] font-semibold uppercase tracking-[0.14em] sm:text-[11px] ${
+                step.done
+                  ? "bg-gold/15 text-navy"
+                  : active
+                    ? "bg-navy text-white"
+                    : "bg-gray-100 text-gray-400"
+              }`}
+            >
+              {step.done ? (
+                <Check className="h-3 w-3 shrink-0" />
+              ) : (
+                <span className="tabular-nums">{index + 1}</span>
+              )}
+              <span className="truncate">{step.label}</span>
+            </a>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Chapter({
+  id,
+  kicker,
+  title,
+  hint,
+  done,
+  summary,
+  collapseWhenDone = false,
+  children,
+}: {
+  id: string;
+  kicker: string;
+  title: string;
+  hint?: string;
+  done: boolean;
+  summary?: string;
+  collapseWhenDone?: boolean;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(true);
+
+  useEffect(() => {
+    if (!done) setOpen(true);
+    else if (collapseWhenDone) setOpen(false);
+  }, [done, collapseWhenDone]);
+
+  return (
+    <section
+      id={id}
+      className="scroll-mt-24 rounded-2xl border border-gray-100 p-4 shadow-card sm:rounded-3xl sm:p-6"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-gold">
+            {done ? <Check className="h-3.5 w-3.5" /> : null}
+            {kicker}
+          </p>
+          <h2 className="mt-2 font-editorial text-2xl font-semibold text-navy">
+            {title}
+          </h2>
+          {hint ? <p className="mt-1 text-sm text-gray-500">{hint}</p> : null}
+          {done && summary && !open ? (
+            <p className="mt-2 text-sm font-medium text-navy">{summary}</p>
+          ) : null}
+        </div>
+        {done ? (
+          <button
+            type="button"
+            onClick={() => setOpen((value) => !value)}
+            className="shrink-0 pt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-gold"
+          >
+            {open ? "Réduire" : "Modifier"}
+          </button>
+        ) : null}
+      </div>
+      {open ? <div className="mt-5">{children}</div> : null}
+    </section>
   );
 }
 
@@ -544,6 +657,16 @@ export default function CustomTripBuilder({
 
   const selectedCities = catalog?.cities.filter((city) => cities.includes(city.id)) ?? [];
   const days = stayDays(nights, Boolean(departureDate && returnDate));
+  const selectedLodging = catalog?.accommodations.find((item) => item.id === accommodation);
+  const selectedLodgingPrice = selectedLodging?.prices.find(
+    (item) => item.id === accommodationPriceId
+  );
+  const selectedVehicle = catalog?.vehicleTypes.find((item) => item.id === vehicle);
+  const selectedGuide = catalog?.guides.find((item) => item.id === guide);
+  const quiDone = travelers >= 1 && Boolean(departureDate && returnDate);
+  const sejourDone = Boolean(accommodation && accommodationPriceId && activityIds.length);
+  const servicesDone = Boolean(vehicle && vehiclePickup && vehicleDropoff && guide);
+  const contactDone = Boolean(name.trim() && isValidInternationalPhone(phone));
 
   return (
     <form
@@ -551,16 +674,31 @@ export default function CustomTripBuilder({
       className="relative grid gap-6 pb-32 sm:gap-8 lg:grid-cols-[minmax(0,1fr)_340px] lg:pb-0"
     >
       <div className="min-w-0 space-y-6 sm:space-y-8">
-        <section className="rounded-2xl border border-gray-100 p-4 shadow-card sm:rounded-3xl sm:p-6">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">1</p>
-          <h2 className="mt-2 flex items-center gap-2 text-xl font-bold text-navy">
-            <Users className="h-5 w-5 text-gold" />
-            Voyageurs
-          </h2>
-          <p className="mt-1 text-sm text-gray-500">
-            Les tarifs d’activités changent selon l’âge des enfants.
-          </p>
-          <div className="mt-5 space-y-3">
+        <div className="sticky top-0 z-30 -mx-4 bg-white/95 px-4 py-3 backdrop-blur sm:-mx-0 sm:px-0">
+          <ProgressNav
+            steps={[
+              { id: "chapitre-qui", label: "Qui & quand", done: quiDone },
+              { id: "chapitre-sejour", label: "Séjour", done: sejourDone },
+              { id: "chapitre-services", label: "Services", done: servicesDone },
+              { id: "chapitre-contact", label: "Contact", done: contactDone },
+            ]}
+          />
+        </div>
+
+        <Chapter
+          id="chapitre-qui"
+          kicker="Voyageurs et dates"
+          title="Qui part, et quand ?"
+          hint="Les tarifs d’activités changent selon l’âge des enfants. 4 jours = 3 nuits d’hébergement."
+          done={quiDone}
+          collapseWhenDone
+          summary={
+            quiDone
+              ? `${travelers} voyageur${travelers > 1 ? "s" : ""} · ${formatLongDate(departureDate, locale)} → ${formatLongDate(returnDate, locale)} · ${days} jour${days > 1 ? "s" : ""} · ${nights} nuit${nights > 1 ? "s" : ""}`
+              : undefined
+          }
+        >
+          <div className="grid gap-3 sm:grid-cols-3">
             <Stepper
               label="Adultes"
               hint="16 ans et plus"
@@ -568,27 +706,19 @@ export default function CustomTripBuilder({
               onChange={setAdults}
             />
             <Stepper
-              label="Enfants de moins de 12 ans"
+              label="Moins de 12 ans"
               hint="Tarif enfant le plus bas"
               value={childrenUnder12}
               onChange={setChildrenUnder12}
             />
             <Stepper
-              label="Enfants de moins de 16 ans"
-              hint="De 12 à 15 ans"
+              label="12 à 15 ans"
+              hint="Tarif -16 ans"
               value={childrenUnder16}
               onChange={setChildrenUnder16}
             />
           </div>
-        </section>
-
-        <section className="rounded-2xl border border-gray-100 p-4 shadow-card sm:rounded-3xl sm:p-6">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">2</p>
-          <h2 className="mt-2 flex items-center gap-2 text-xl font-bold text-navy">
-            <Calendar className="h-5 w-5 text-gold" />
-            Dates du séjour
-          </h2>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
             <DateField
               label="Date de départ"
               required
@@ -604,197 +734,394 @@ export default function CustomTripBuilder({
               onChange={setReturnDate}
             />
           </div>
-          {days > 0 && (
-            <p className="mt-3 text-sm text-gray-500">
-              {`${formatLongDate(departureDate, locale)} → ${formatLongDate(returnDate, locale)} · ${days} jour${days > 1 ? "s" : ""} · ${nights} nuit${nights > 1 ? "s" : ""} d’hébergement.`}
-            </p>
-          )}
-        </section>
+        </Chapter>
 
-        <section className="rounded-2xl border border-gray-100 p-4 shadow-card sm:rounded-3xl sm:p-6">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">3</p>
-          <h2 className="mt-2 text-xl font-bold text-navy">Hébergement</h2>
-          <p className="mt-1 text-sm text-gray-500">
-            Choisissez le type d’hébergement, puis la catégorie. Cliquez sur une photo pour
-            l’agrandir. Le tarif s’applique aux nuits : 4 jours = 3 nuits.
+        <Chapter
+          id="chapitre-sejour"
+          kicker="Séjour"
+          title="Où dormir, où aller"
+          hint="Studio, 2 pcs, 3 pcs… chaque type est un choix distinct. La gamme (Standard, Prestige…) se choisit ensuite. 4 jours = 3 nuits."
+          done={sejourDone}
+          summary={
+            sejourDone
+              ? `${selectedLodging?.label ?? ""} · ${selectedLodgingPrice?.label ?? ""} · ${activityIds.length} activité${activityIds.length > 1 ? "s" : ""}`
+              : undefined
+          }
+        >
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold">
+            Type d’hébergement
           </p>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {(catalog?.accommodations ?? []).length === 0 ? (
-              <p className="text-sm text-gray-500 sm:col-span-2 lg:col-span-3">
-                {catalog
-                  ? "Aucun hébergement n’est publié pour le moment."
-                  : "Chargement des hébergements…"}
-              </p>
-            ) : null}
-            {(catalog?.accommodations ?? []).map((option) => {
-              const Icon =
-                lodgingIcons[option.id as keyof typeof lodgingIcons] ?? Home;
-              const selected = accommodation === option.id;
-              return (
-                <div
-                  key={option.id}
-                  className={`rounded-2xl border p-4 text-left transition sm:p-5 ${
-                    selected ? "border-gold bg-gold/10 ring-1 ring-gold/40" : "border-gray-200"
-                  }`}
-                >
+          {(catalog?.accommodations ?? []).length === 0 ? (
+            <p className="mt-3 text-sm text-gray-500">
+              {catalog
+                ? "Aucun hébergement n’est publié pour le moment."
+                : "Chargement des hébergements…"}
+            </p>
+          ) : (
+            <div className="mt-4 grid gap-4 sm:grid-cols-3">
+              {(catalog?.accommodations ?? []).map((option) => {
+                const Icon =
+                  lodgingIcons[option.id as keyof typeof lodgingIcons] ?? Home;
+                const selected = accommodation === option.id;
+                const amounts = (option.prices ?? []).map((item) => item.amount);
+                const from = amounts.length ? Math.min(...amounts) : Number.NaN;
+                const gammes = (option.prices ?? []).length;
+                return (
                   <button
+                    key={option.id}
                     type="button"
                     onClick={() => {
                       setAccommodation(option.id);
                       setAccommodationPriceId(option.prices?.[0]?.id ?? "");
                     }}
-                    className="w-full text-left"
+                    className={`overflow-hidden rounded-3xl border text-left shadow-sm transition ${
+                      selected
+                        ? "border-gold bg-gold/10 ring-2 ring-gold"
+                        : "border-gray-200 bg-white hover:border-gold/50"
+                    }`}
                   >
                     {option.image ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={option.image}
                         alt={option.label}
-                        className="h-32 w-full rounded-xl object-cover"
+                        className="h-48 w-full object-cover sm:h-56"
                         onClick={(event) => {
                           event.stopPropagation();
                           setPhotoPreview({ src: option.image ?? "", label: option.label });
                         }}
                       />
                     ) : (
-                      <Icon className="h-6 w-6 text-gold" />
+                      <span
+                        className={`flex h-40 flex-col justify-end px-5 py-4 sm:h-48 ${
+                          selected ? "bg-navy" : "bg-[#F7F3EA]"
+                        }`}
+                      >
+                        <Icon className="mb-3 h-7 w-7 text-gold" />
+                        <span
+                          className={`font-editorial text-4xl font-semibold leading-none sm:text-5xl ${
+                            selected ? "text-white" : "text-navy"
+                          }`}
+                        >
+                          {option.label}
+                        </span>
+                      </span>
                     )}
-                    <p className="mt-3 font-semibold text-navy">{option.label}</p>
-                    <p className="mt-1 text-xs leading-relaxed text-gray-500">
-                      {option.description}
-                    </p>
+                    <span className="block p-5">
+                      {option.image ? (
+                        <span className="block font-editorial text-3xl font-semibold text-navy">
+                          {option.label}
+                        </span>
+                      ) : null}
+                      <span className="mt-1 block text-sm leading-relaxed text-gray-600">
+                        {option.description}
+                      </span>
+                      {Number.isFinite(from) ? (
+                        <span className="mt-3 block text-lg font-bold tabular-nums text-navy">
+                          {formatPrice(from)}{" "}
+                          <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                            FCFA / nuit
+                          </span>
+                        </span>
+                      ) : null}
+                      {gammes > 0 ? (
+                        <span className="mt-1 block text-xs text-gray-500">
+                          {gammes} choix de confort
+                        </span>
+                      ) : null}
+                      {selected ? (
+                        <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-gold">
+                          <Check className="h-3.5 w-3.5" />
+                          Choisi
+                        </span>
+                      ) : null}
+                    </span>
                   </button>
-                  {(option.prices ?? []).length > 0 ? (
-                    <div className="mt-3 space-y-2">
-                      {(option.prices ?? []).map((price) => {
-                        const chosen = selected && accommodationPriceId === price.id;
-                        return (
-                          <button
-                            key={price.id}
-                            type="button"
-                            onClick={() => {
-                              setAccommodation(option.id);
-                              setAccommodationPriceId(price.id);
+                );
+              })}
+            </div>
+          )}
+
+          {selectedLodging ? (
+            <div className="mt-5 rounded-2xl border border-navy/10 bg-[#F7F3EA] p-4">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-navy">
+                Gamme · {selectedLodging.label}
+              </p>
+              {(selectedLodging.prices ?? []).length === 0 ? (
+                <p className="mt-3 text-xs text-gray-500">Tarifs à venir.</p>
+              ) : (
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {(selectedLodging.prices ?? []).map((price) => {
+                    const chosen = accommodationPriceId === price.id;
+                    return (
+                      <button
+                        key={price.id}
+                        type="button"
+                        onClick={() => setAccommodationPriceId(price.id)}
+                        className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${
+                          chosen
+                            ? "border-navy bg-navy text-white shadow-sm"
+                            : "border-gray-200 bg-white hover:border-navy/40"
+                        }`}
+                      >
+                        {price.image ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={price.image}
+                            alt={price.label}
+                            className="h-14 w-14 shrink-0 rounded-lg object-cover"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setPhotoPreview({
+                                src: price.image ?? "",
+                                label: `${selectedLodging.label} · ${price.label}`,
+                              });
                             }}
-                            className={`flex w-full items-center gap-3 rounded-xl border p-2 text-left transition ${
-                              chosen
-                                ? "border-navy bg-navy text-white shadow-sm"
-                                : "border-gray-200 bg-white hover:border-navy/40"
+                          />
+                        ) : null}
+                        <span className="min-w-0 flex-1">
+                          <span
+                            className={`block text-sm font-semibold ${
+                              chosen ? "text-white" : "text-navy"
                             }`}
                           >
-                            {price.image ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={price.image}
-                                alt={price.label}
-                                className="h-14 w-14 shrink-0 rounded-lg object-cover"
-                                onClick={(event) => {
-                                  event.stopPropagation();
-                                  setPhotoPreview({
-                                    src: price.image ?? "",
-                                    label: `${option.label} · ${price.label}`,
-                                  });
-                                }}
-                              />
-                            ) : (
-                              <span
-                                className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-lg text-[10px] font-semibold ${
-                                  chosen ? "bg-white/15 text-white/70" : "bg-gray-100 text-gray-400"
-                                }`}
-                              >
-                                Photo
-                              </span>
-                            )}
-                            <span className="min-w-0 flex-1">
-                              <span
-                                className={`block text-sm font-semibold ${
-                                  chosen ? "text-white" : "text-navy"
-                                }`}
-                              >
-                                {price.label}
-                              </span>
-                              <span
-                                className={`block text-xs ${
-                                  chosen ? "text-white/75" : "text-gray-500"
-                                }`}
-                              >
-                                {formatPrice(price.amount)} FCFA / nuit
-                              </span>
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <p className="mt-3 text-xs text-gray-400">
-                      Tarifs à venir.
-                    </p>
-                  )}
+                            {price.label}
+                          </span>
+                          <span
+                            className={`block text-xs ${
+                              chosen ? "text-white/75" : "text-gray-500"
+                            }`}
+                          >
+                            {formatPrice(price.amount)} FCFA / nuit
+                          </span>
+                        </span>
+                        {chosen ? <Check className="h-4 w-4 shrink-0 text-gold" /> : null}
+                      </button>
+                    );
+                  })}
                 </div>
+              )}
+            </div>
+          ) : (
+            <p className="mt-4 text-sm text-gray-500">
+              Choisissez un type pour voir les gammes de confort.
+            </p>
+          )}
+
+          <p className="mt-8 text-xs font-semibold uppercase tracking-[0.18em] text-gold">
+            Villes et activités
+          </p>
+          <p className="mt-1 text-sm text-gray-500">
+            Le véhicule est facturé une fois par ville où une activité est choisie.
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {(catalog?.cities ?? []).map((city) => {
+              const selected = cities.includes(city.id);
+              const picked = city.activities.filter((item) =>
+                activityIds.includes(item.id)
+              ).length;
+              return (
+                <button
+                  key={city.id}
+                  type="button"
+                  onClick={() => toggleCity(city.id)}
+                  className={`relative overflow-hidden rounded-2xl border p-5 text-left transition ${
+                    selected
+                      ? "border-gold bg-navy text-white"
+                      : "border-gray-200 bg-[#F7F3EA] hover:border-gold/50"
+                  }`}
+                >
+                  <MapPin
+                    className={`h-4 w-4 ${selected ? "text-gold" : "text-gold"}`}
+                  />
+                  <span
+                    className={`mt-3 block font-editorial text-2xl font-semibold ${
+                      selected ? "text-white" : "text-navy"
+                    }`}
+                  >
+                    {city.name}
+                  </span>
+                  <span
+                    className={`mt-1 block text-xs ${
+                      selected ? "text-white/70" : "text-gray-500"
+                    }`}
+                  >
+                    {`${city.activities.length} activité${city.activities.length > 1 ? "s" : ""}${
+                      picked ? ` · ${picked} choisie${picked > 1 ? "s" : ""}` : ""
+                    }`}
+                  </span>
+                  {selected ? (
+                    <Check className="absolute right-4 top-4 h-4 w-4 text-gold" />
+                  ) : null}
+                </button>
               );
             })}
           </div>
-        </section>
 
-        <section className="rounded-2xl border border-gray-100 p-4 shadow-card sm:rounded-3xl sm:p-6">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">4</p>
-          <h2 className="mt-2 flex items-center gap-2 text-xl font-bold text-navy">
-            <Car className="h-5 w-5 text-gold" />
+          {selectedCities.length === 0 ? (
+            <p className="mt-4 text-sm text-gray-500">
+              Choisissez une ville pour voir ses activités.
+            </p>
+          ) : (
+            <div className="mt-6 space-y-6">
+              {selectedCities.map((city) => (
+                <div key={city.id}>
+                  <h3 className="font-editorial text-xl font-semibold text-navy">
+                    {city.name}
+                  </h3>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    {city.activities.map((activity) => {
+                      const selected = activityIds.includes(activity.id);
+                      const amount = activityPrice(activity, {
+                        adults,
+                        childrenUnder12,
+                        childrenUnder16,
+                      });
+                      return (
+                        <button
+                          key={activity.id}
+                          type="button"
+                          onClick={() => toggleActivity(activity.id)}
+                          className={`rounded-2xl border p-4 text-left transition ${
+                            selected
+                              ? "border-gold bg-gold/10"
+                              : "border-gray-200 hover:border-gold/50"
+                          }`}
+                        >
+                          <span className="flex items-start justify-between gap-2">
+                            <span className="font-semibold text-navy">{activity.name}</span>
+                            <span
+                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                                selected
+                                  ? "border-gold bg-gold text-white"
+                                  : "border-gray-300"
+                              }`}
+                            >
+                              {selected ? <Check className="h-3 w-3" /> : null}
+                            </span>
+                          </span>
+                          {activity.description ? (
+                            <span className="mt-1 line-clamp-2 block text-xs text-gray-500">
+                              {activity.description}
+                            </span>
+                          ) : null}
+                          <span className="mt-3 block text-sm font-semibold text-navy">
+                            {formatPrice(amount)} FCFA
+                          </span>
+                          <span className="mt-0.5 block text-[11px] text-gray-400">
+                            Adulte {formatPrice(activity.adult)}
+                            {activity.childUnder12 > 0
+                              ? ` · -12 ans ${formatPrice(activity.childUnder12)}`
+                              : ""}
+                            {activity.childUnder16 > 0
+                              ? ` · -16 ans ${formatPrice(activity.childUnder16)}`
+                              : ""}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Chapter>
+
+        <Chapter
+          id="chapitre-services"
+          kicker="Services"
+          title="Véhicule et guide"
+          hint="Le véhicule sur place est facturé par ville d’activité, pas sur tout le séjour. Pick-up et drop-off s’ajoutent à part."
+          done={servicesDone}
+          summary={
+            servicesDone
+              ? `${selectedVehicle?.label ?? ""} · Pick-up ${vehiclePickup === "airport" ? "aéroport" : "gare"} · Drop-off ${vehicleDropoff === "airport" ? "aéroport" : "gare"} · ${selectedGuide?.label ?? ""}`
+              : undefined
+          }
+        >
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gold">
             Véhicule
-          </h2>
-          <p className="mt-1 text-sm text-gray-500">
-            Le véhicule sur place est facturé par ville d’activité (Accra + Ada = tarif Accra + tarif Ada), pas sur tout le séjour. Le pick-up et le drop-off s’ajoutent à part.
           </p>
-          <div className="mt-5 grid gap-4 sm:grid-cols-3">
-            <label className="text-sm font-medium text-navy">
-              Type de véhicule
-              <select
-                value={vehicle}
-                onChange={(e) => setVehicle(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-gold"
-              >
-                <option value="">Choisir</option>
-                {(catalog?.vehicleTypes ?? []).map((option) => (
-                  <option key={option.id} value={option.id}>
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            {(catalog?.vehicleTypes ?? []).map((option) => {
+              const Icon =
+                vehicleIcons[option.id as keyof typeof vehicleIcons] ?? Car;
+              const selected = vehicle === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  onClick={() => setVehicle(option.id)}
+                  className={`rounded-2xl border p-5 text-left transition ${
+                    selected
+                      ? "border-gold bg-gold/10 ring-1 ring-gold/40"
+                      : "border-gray-200 hover:border-gold/50"
+                  }`}
+                >
+                  <Icon className="h-6 w-6 text-gold" />
+                  <p className="mt-3 font-editorial text-xl font-semibold text-navy">
                     {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-sm font-medium text-navy">
-              Pick-up
-              <select
-                value={vehiclePickup}
-                onChange={(e) => setVehiclePickup(e.target.value as TransferPlace | "")}
-                className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-gold"
-              >
-                <option value="">Choisir</option>
-                <option value="airport">Aéroport</option>
-                <option value="station">Gare</option>
-              </select>
-            </label>
-            <label className="text-sm font-medium text-navy">
-              Drop-off
-              <select
-                value={vehicleDropoff}
-                onChange={(e) => setVehicleDropoff(e.target.value as TransferPlace | "")}
-                className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-gold"
-              >
-                <option value="">Choisir</option>
-                <option value="airport">Aéroport</option>
-                <option value="station">Gare</option>
-              </select>
-            </label>
+                  </p>
+                </button>
+              );
+            })}
           </div>
-        </section>
 
-        <section className="rounded-2xl border border-gray-100 p-4 shadow-card sm:rounded-3xl sm:p-6">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">5</p>
-          <h2 className="mt-2 text-xl font-bold text-navy">Guide</h2>
-          <p className="mt-1 text-sm text-gray-500">
-            Sans guide, planification et suivi, ou accompagnement sur place.
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div>
+              <p className="text-sm font-medium text-navy">Pick-up</p>
+              <div className="mt-2 flex gap-2">
+                {transferChoices.map((place) => {
+                  const selected = vehiclePickup === place.id;
+                  const Icon = place.Icon;
+                  return (
+                    <button
+                      key={`pickup-${place.id}`}
+                      type="button"
+                      onClick={() => setVehiclePickup(place.id)}
+                      className={`inline-flex flex-1 items-center justify-center gap-2 rounded-full border px-3 py-2.5 text-sm font-semibold transition ${
+                        selected
+                          ? "border-gold bg-gold text-white"
+                          : "border-gray-200 text-navy hover:border-gold/50"
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" />
+                      {place.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div>
+              <p className="text-sm font-medium text-navy">Drop-off</p>
+              <div className="mt-2 flex gap-2">
+                {transferChoices.map((place) => {
+                  const selected = vehicleDropoff === place.id;
+                  const Icon = place.Icon;
+                  return (
+                    <button
+                      key={`dropoff-${place.id}`}
+                      type="button"
+                      onClick={() => setVehicleDropoff(place.id)}
+                      className={`inline-flex flex-1 items-center justify-center gap-2 rounded-full border px-3 py-2.5 text-sm font-semibold transition ${
+                        selected
+                          ? "border-gold bg-gold text-white"
+                          : "border-gray-200 text-navy hover:border-gold/50"
+                      }`}
+                    >
+                      <Icon className="h-4 w-4" />
+                      {place.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <p className="mt-8 text-xs font-semibold uppercase tracking-[0.18em] text-gold">
+            Guide
           </p>
-          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
             {(catalog?.guides ?? []).map((option) => {
               const Icon = guideIcons[option.id as keyof typeof guideIcons] ?? UserCheck;
               const selected = guide === option.id;
@@ -804,7 +1131,9 @@ export default function CustomTripBuilder({
                   type="button"
                   onClick={() => setGuide(option.id)}
                   className={`rounded-2xl border p-5 text-left transition ${
-                    selected ? "border-gold bg-gold/10" : "border-gray-200 hover:border-gold/50"
+                    selected
+                      ? "border-gold bg-gold/10 ring-1 ring-gold/40"
+                      : "border-gray-200 hover:border-gold/50"
                   }`}
                 >
                   <Icon className="h-6 w-6 text-gold" />
@@ -821,111 +1150,25 @@ export default function CustomTripBuilder({
                   </p>
                   {option.id !== "none" ? (
                     <p className="mt-1 text-xs text-gray-400">
-                      {travelers <= 2 ? "Tarif 1 à 2 personnes" : "Tarif 3 personnes et plus"}
+                      {travelers <= 2
+                        ? "Tarif 1 à 2 personnes"
+                        : "Tarif 3 personnes et plus"}
                     </p>
                   ) : null}
                 </button>
               );
             })}
           </div>
-        </section>
+        </Chapter>
 
-        <section className="rounded-2xl border border-gray-100 p-4 shadow-card sm:rounded-3xl sm:p-6">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">6</p>
-          <h2 className="mt-2 flex items-center gap-2 text-xl font-bold text-navy">
-            <MapPin className="h-5 w-5 text-gold" />
-            Villes et activités
-          </h2>
-          <p className="mt-1 text-sm text-gray-500">
-            Choisissez une ou plusieurs villes, puis les activités. Le véhicule est
-            facturé une fois par ville où une activité est choisie.
-          </p>
-          <div className="mt-5 flex flex-wrap gap-2">
-            {(catalog?.cities ?? []).map((city) => {
-              const selected = cities.includes(city.id);
-              return (
-                <button
-                  key={city.id}
-                  type="button"
-                  onClick={() => toggleCity(city.id)}
-                  className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
-                    selected ? "bg-gold text-white" : "bg-gray-100 text-navy hover:bg-gold/15"
-                  }`}
-                >
-                  {city.name}
-                </button>
-              );
-            })}
-          </div>
-
-          {selectedCities.length === 0 && (
-            <p className="mt-5 text-sm text-gray-500">
-              Sélectionnez une ville pour afficher ses activités.
-            </p>
-          )}
-
-          <div className="mt-6 space-y-6">
-            {selectedCities.map((city) => (
-              <div key={city.id}>
-                <h3 className="font-bold text-navy">{city.name}</h3>
-                <div className="mt-3 space-y-3">
-                  {city.activities.map((activity) => {
-                    const selected = activityIds.includes(activity.id);
-                    const amount = activityPrice(activity, {
-                      adults,
-                      childrenUnder12,
-                      childrenUnder16,
-                    });
-                    return (
-                      <button
-                        key={activity.id}
-                        type="button"
-                        onClick={() => toggleActivity(activity.id)}
-                        className={`flex w-full items-start gap-3 rounded-2xl border p-4 text-left transition ${
-                          selected
-                            ? "border-gold bg-gold/10"
-                            : "border-gray-200 hover:border-gold/50"
-                        }`}
-                      >
-                        <span
-                          className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
-                            selected
-                              ? "border-gold bg-gold text-white"
-                              : "border-gray-300"
-                          }`}
-                        >
-                          {selected ? <Check className="h-3 w-3" /> : null}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-semibold text-navy">{activity.name}</span>
-                            <span className="text-sm font-semibold text-navy">
-                              {formatPrice(amount)} FCFA
-                            </span>
-                          </span>
-                          <span className="mt-1 block text-xs text-gray-500">
-                            {activity.description}
-                          </span>
-                          <span className="mt-2 block text-xs text-gray-500">
-                            Adulte {formatPrice(activity.adult)} · -12 ans{" "}
-                            {activity.childUnder12 > 0
-                              ? formatPrice(activity.childUnder12)
-                              : "non proposé"}{" "}
-                            · -16 ans {formatPrice(activity.childUnder16)} FCFA
-                          </span>
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="rounded-2xl border border-gray-100 p-4 shadow-card sm:rounded-3xl sm:p-6">
-          <h2 className="text-xl font-bold text-navy">Vos coordonnées</h2>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <Chapter
+          id="chapitre-contact"
+          kicker="Contact"
+          title="Vos coordonnées"
+          done={contactDone}
+          summary={contactDone ? name : undefined}
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-medium text-navy">
               Nom
               <input
@@ -950,7 +1193,7 @@ export default function CustomTripBuilder({
               />
             </label>
           </div>
-        </section>
+        </Chapter>
 
         {error && (
           <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>

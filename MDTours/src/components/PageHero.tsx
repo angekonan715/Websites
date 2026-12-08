@@ -5,15 +5,23 @@ export default async function PageHero({
   kicker,
   title,
   subtitle,
+  compact = false,
 }: {
   kicker: string;
   title: string;
   subtitle: string;
+  compact?: boolean;
 }) {
   const media = await getHeroSettings();
 
   return (
-    <section className="relative overflow-hidden px-4 py-16 text-white sm:px-6 sm:py-20 lg:px-8 lg:py-24">
+    <section
+      className={`relative overflow-hidden px-4 text-white sm:px-6 lg:px-8 ${
+        compact
+          ? "py-8 sm:py-10 lg:py-12"
+          : "py-16 sm:py-20 lg:py-24"
+      }`}
+    >
       {media.video ? (
         <video
           autoPlay
@@ -38,10 +46,22 @@ export default async function PageHero({
       <div className="absolute inset-0 bg-navy/70" />
       <div className="relative mx-auto max-w-7xl text-center sm:text-left">
         <p className="section-kicker">{kicker}</p>
-        <h1 className="mt-3 max-w-3xl font-editorial text-4xl font-semibold leading-tight sm:mt-4 sm:text-5xl lg:text-6xl">
+        <h1
+          className={`mt-3 max-w-3xl font-editorial font-semibold leading-tight ${
+            compact
+              ? "text-3xl sm:mt-3 sm:text-4xl"
+              : "text-4xl sm:mt-4 sm:text-5xl lg:text-6xl"
+          }`}
+        >
           {title}
         </h1>
-        <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-white/80 sm:mx-0 sm:mt-5 sm:text-lg">
+        <p
+          className={`mx-auto max-w-2xl leading-relaxed text-white/80 sm:mx-0 ${
+            compact
+              ? "mt-3 text-sm sm:text-base"
+              : "mt-4 text-sm sm:mt-5 sm:text-lg"
+          }`}
+        >
           {subtitle}
         </p>
       </div>

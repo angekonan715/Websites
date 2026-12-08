@@ -16,11 +16,12 @@ export default async function CustomTripPage() {
     <main className="min-h-screen bg-white">
       <Header variant="solid" />
       <PageHero
+        compact
         kicker="Voyage personnalisé"
         title="Composez votre séjour"
-        subtitle="Voyageurs, dates, hébergement, véhicule, guide et activités : le tarif se calcule au fur et à mesure."
+        subtitle="Le tarif s’affiche au fur et à mesure. Un conseiller confirme sous 24 h."
       />
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
         <CustomTripBuilder initialCatalog={catalog} />
       </section>
     </main>
