@@ -1,9 +1,17 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { formatPrice } from "@/data/home";
-import type { PersonalizedActivity, PersonalizedCatalog } from "@/lib/types";
+import type {
+  CatalogAccommodation,
+  PersonalizedActivity,
+  PersonalizedCatalog,
+} from "@/lib/types";
+
+function newCatalogId(prefix: string) {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
 
 type ActivityForm = {
   name: string;
@@ -170,36 +178,62 @@ export default function AdminPersonalizedCatalog() {
     setChildUnder16("");
   }
 
+  function setCatalogValue(next: PersonalizedCatalog) {
+    setCatalog(next);
+  }
+
   async function savePrices(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!catalog) return;
-    const form = new FormData(event.currentTarget);
-    const accommodations = catalog.accommodations.map((item) => {
-      if (item.id === "hotel") {
-        return {
-          ...item,
-          adultPerNight: Number(form.get("hotelAdult") ?? item.adultPerNight),
-          childUnder12PerNight: Number(
-            form.get("hotelChild12") ?? item.childUnder12PerNight
-          ),
-          childUnder16PerNight: Number(
-            form.get("hotelChild16") ?? item.childUnder16PerNight
-          ),
-        };
-      }
-      return {
-        ...item,
-        nightlyRate: Number(form.get("residenceNight") ?? item.nightlyRate),
-        extraPersonPerNight: Number(
-          form.get("residenceExtra") ?? item.extraPersonPerNight
-        ),
-      };
+    await save({
+      accommodations: catalog.accommodations,
+      vehicleTypes: catalog.vehicleTypes,
+      vehicleDestinations: catalog.vehicleDestinations,
+      vehicleRates: catalog.vehicleRates,
+      guides: catalog.guides,
     });
-    const vehicles = catalog.vehicles.map((item) => ({
+  }
+
+  function updateLodging(
+    id: string,
+    updater: (item: CatalogAccommodation) => CatalogAccommodation
+  ) {
+    if (!catalog) return;
+    setCatalogValue({
+      ...catalog,
+      accommodations: catalog.accommodations.map((item) =>
+        item.id === id ? updater(item) : item
+      ),
+    });
+  }
+
+  function addLodgingPrice(id: string) {
+    updateLodging(id, (item) => ({
       ...item,
-      pricePerDay: Number(form.get(`vehicle-${item.id}`) ?? item.pricePerDay),
+      prices: [
+        ...item.prices,
+        { id: newCatalogId("tarif"), label: "Nouveau tarif", amount: 0 },
+      ],
     }));
-    await save({ accommodations, vehicles });
+  }
+
+  function vehicleRate(typeId: string, destinationId: string) {
+    return (
+      catalog?.vehicleRates.find(
+        (item) => item.typeId === typeId && item.destinationId === destinationId
+      )?.pricePerDay ?? 0
+    );
+  }
+
+  function setVehicleRate(typeId: string, destinationId: string, pricePerDay: number) {
+    if (!catalog) return;
+    const others = catalog.vehicleRates.filter(
+      (item) => !(item.typeId === typeId && item.destinationId === destinationId)
+    );
+    setCatalogValue({
+      ...catalog,
+      vehicleRates: [...others, { typeId, destinationId, pricePerDay }],
+    });
   }
 
   if (!catalog) {
@@ -220,90 +254,279 @@ export default function AdminPersonalizedCatalog() {
 
       <form
         onSubmit={(event) => void savePrices(event)}
-        className="mt-5 space-y-4 rounded-2xl bg-white p-5 shadow-card"
+        className="mt-5 space-y-8 rounded-2xl bg-white p-5 shadow-card"
       >
-        <h3 className="font-semibold text-navy">Hébergement & véhicules</h3>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="text-xs font-medium text-navy">
-            Hôtel / adulte / nuit
-            <input
-              name="hotelAdult"
-              type="number"
-              min={0}
-              defaultValue={
-                catalog.accommodations.find((item) => item.id === "hotel")
-                  ?.adultPerNight ?? 0
-              }
-              className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
-            />
-          </label>
-          <label className="text-xs font-medium text-navy">
-            Hôtel / -12 ans / nuit
-            <input
-              name="hotelChild12"
-              type="number"
-              min={0}
-              defaultValue={
-                catalog.accommodations.find((item) => item.id === "hotel")
-                  ?.childUnder12PerNight ?? 0
-              }
-              className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
-            />
-          </label>
-          <label className="text-xs font-medium text-navy">
-            Hôtel / -16 ans / nuit
-            <input
-              name="hotelChild16"
-              type="number"
-              min={0}
-              defaultValue={
-                catalog.accommodations.find((item) => item.id === "hotel")
-                  ?.childUnder16PerNight ?? 0
-              }
-              className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
-            />
-          </label>
-          <label className="text-xs font-medium text-navy">
-            Résidence / nuit
-            <input
-              name="residenceNight"
-              type="number"
-              min={0}
-              defaultValue={
-                catalog.accommodations.find((item) => item.id === "residence")
-                  ?.nightlyRate ?? 0
-              }
-              className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
-            />
-          </label>
-          <label className="text-xs font-medium text-navy">
-            Résidence / pers. extra / nuit
-            <input
-              name="residenceExtra"
-              type="number"
-              min={0}
-              defaultValue={
-                catalog.accommodations.find((item) => item.id === "residence")
-                  ?.extraPersonPerNight ?? 0
-              }
-              className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
-            />
-          </label>
+        <div>
+          <h3 className="font-semibold text-navy">Hébergement</h3>
+          <p className="mt-1 text-sm text-gray-500">
+            Trois types fixes. Ajoutez sous chacun les tarifs qui apparaîtront
+            dans le menu déroulant.
+          </p>
+          <div className="mt-4 grid gap-4 lg:grid-cols-3">
+            {catalog.accommodations.map((option) => (
+              <div key={option.id} className="rounded-2xl border border-gray-100 p-4">
+                <p className="font-semibold text-navy">{option.label}</p>
+                <p className="mt-1 text-xs text-gray-500">{option.description}</p>
+                <div className="mt-3 space-y-2">
+                  {option.prices.map((price) => (
+                    <div key={price.id} className="grid grid-cols-[1fr_7rem_auto] gap-2">
+                      <input
+                        value={price.label}
+                        onChange={(e) =>
+                          updateLodging(option.id, (item) => ({
+                            ...item,
+                            prices: item.prices.map((row) =>
+                              row.id === price.id ? { ...row, label: e.target.value } : row
+                            ),
+                          }))
+                        }
+                        placeholder="Libellé, ex. Accra centre"
+                        className="rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none focus:border-gold"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        value={price.amount}
+                        onChange={(e) =>
+                          updateLodging(option.id, (item) => ({
+                            ...item,
+                            prices: item.prices.map((row) =>
+                              row.id === price.id
+                                ? { ...row, amount: Number(e.target.value || 0) }
+                                : row
+                            ),
+                          }))
+                        }
+                        className="rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none focus:border-gold"
+                      />
+                      <button
+                        type="button"
+                        aria-label="Supprimer ce tarif"
+                        onClick={() =>
+                          updateLodging(option.id, (item) => ({
+                            ...item,
+                            prices: item.prices.filter((row) => row.id !== price.id),
+                          }))
+                        }
+                        className="text-red-600"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => addLodgingPrice(option.id)}
+                  className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-gold"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Ajouter un tarif
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {catalog.vehicles.map((item) => (
-            <label key={item.id} className="text-xs font-medium text-navy">
-              {item.label} / jour
-              <input
-                name={`vehicle-${item.id}`}
-                type="number"
-                min={0}
-                defaultValue={item.pricePerDay}
-                className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
-              />
-            </label>
-          ))}
+
+        <div>
+          <h3 className="font-semibold text-navy">Véhicules</h3>
+          <p className="mt-1 text-sm text-gray-500">
+            Le visiteur choisit un type et une destination ; le tarif journalier
+            se calcule automatiquement.
+          </p>
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                Types de véhicule
+              </p>
+              <div className="mt-2 space-y-2">
+                {catalog.vehicleTypes.map((item) => (
+                  <div key={item.id} className="flex gap-2">
+                    <input
+                      value={item.label}
+                      onChange={(e) =>
+                        setCatalogValue({
+                          ...catalog,
+                          vehicleTypes: catalog.vehicleTypes.map((row) =>
+                            row.id === item.id ? { ...row, label: e.target.value } : row
+                          ),
+                        })
+                      }
+                      className="flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-gold"
+                    />
+                    <button
+                      type="button"
+                      aria-label={`Supprimer ${item.label}`}
+                      onClick={() =>
+                        setCatalogValue({
+                          ...catalog,
+                          vehicleTypes: catalog.vehicleTypes.filter((row) => row.id !== item.id),
+                          vehicleRates: catalog.vehicleRates.filter(
+                            (row) => row.typeId !== item.id
+                          ),
+                        })
+                      }
+                      className="text-red-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setCatalogValue({
+                    ...catalog,
+                    vehicleTypes: [
+                      ...catalog.vehicleTypes,
+                      { id: newCatalogId("vehicule"), label: "Nouveau type" },
+                    ],
+                  })
+                }
+                className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-gold"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Ajouter un type
+              </button>
+            </div>
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                Destinations
+              </p>
+              <div className="mt-2 space-y-2">
+                {catalog.vehicleDestinations.map((item) => (
+                  <div key={item.id} className="flex gap-2">
+                    <input
+                      value={item.label}
+                      onChange={(e) =>
+                        setCatalogValue({
+                          ...catalog,
+                          vehicleDestinations: catalog.vehicleDestinations.map((row) =>
+                            row.id === item.id ? { ...row, label: e.target.value } : row
+                          ),
+                        })
+                      }
+                      className="flex-1 rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-gold"
+                    />
+                    <button
+                      type="button"
+                      aria-label={`Supprimer ${item.label}`}
+                      onClick={() =>
+                        setCatalogValue({
+                          ...catalog,
+                          vehicleDestinations: catalog.vehicleDestinations.filter(
+                            (row) => row.id !== item.id
+                          ),
+                          vehicleRates: catalog.vehicleRates.filter(
+                            (row) => row.destinationId !== item.id
+                          ),
+                        })
+                      }
+                      className="text-red-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setCatalogValue({
+                    ...catalog,
+                    vehicleDestinations: [
+                      ...catalog.vehicleDestinations,
+                      { id: newCatalogId("dest"), label: "Nouvelle destination" },
+                    ],
+                  })
+                }
+                className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-gold"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Ajouter une destination
+              </button>
+            </div>
+          </div>
+          {catalog.vehicleTypes.length > 0 && catalog.vehicleDestinations.length > 0 ? (
+            <div className="mt-4 overflow-x-auto">
+              <table className="min-w-full text-left text-sm">
+                <thead>
+                  <tr className="text-xs uppercase tracking-wide text-gray-400">
+                    <th className="py-2 pr-3 font-semibold">Type / destination</th>
+                    {catalog.vehicleDestinations.map((item) => (
+                      <th key={item.id} className="px-2 py-2 font-semibold">
+                        {item.label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {catalog.vehicleTypes.map((type) => (
+                    <tr key={type.id} className="border-t border-gray-100">
+                      <td className="py-2 pr-3 font-medium text-navy">{type.label}</td>
+                      {catalog.vehicleDestinations.map((destination) => (
+                        <td key={destination.id} className="px-2 py-2">
+                          <input
+                            type="number"
+                            min={0}
+                            value={vehicleRate(type.id, destination.id)}
+                            onChange={(e) =>
+                              setVehicleRate(
+                                type.id,
+                                destination.id,
+                                Number(e.target.value || 0)
+                              )
+                            }
+                            className="w-28 rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none focus:border-gold"
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="mt-2 text-xs text-gray-500">Prix par jour, en FCFA.</p>
+            </div>
+          ) : (
+            <p className="mt-3 text-sm text-gray-500">
+              Ajoutez au moins un type et une destination pour saisir les tarifs.
+            </p>
+          )}
         </div>
+
+        <div>
+          <h3 className="font-semibold text-navy">Guide</h3>
+          <p className="mt-1 text-sm text-gray-500">
+            Trois options proposées au visiteur. Indiquez le montant de la
+            prestation MD Tours (0 si aucun frais).
+          </p>
+          <div className="mt-4 grid gap-3 lg:grid-cols-3">
+            {catalog.guides.map((item) => (
+              <label key={item.id} className="rounded-2xl border border-gray-100 p-4 text-sm">
+                <span className="font-semibold text-navy">{item.label}</span>
+                <span className="mt-1 block text-xs text-gray-500">{item.description}</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={item.amount}
+                  onChange={(e) =>
+                    setCatalogValue({
+                      ...catalog,
+                      guides: catalog.guides.map((row) =>
+                        row.id === item.id
+                          ? { ...row, amount: Number(e.target.value || 0) }
+                          : row
+                      ),
+                    })
+                  }
+                  className="mt-3 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-gold"
+                />
+              </label>
+            ))}
+          </div>
+        </div>
+
         <button type="submit" className="btn-gold px-4 py-2 text-xs">
           Enregistrer les tarifs
         </button>

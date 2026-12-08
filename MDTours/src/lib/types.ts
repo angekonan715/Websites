@@ -251,12 +251,26 @@ export interface ContactMessage {
 }
 
 export type CustomTripStatus = "pending" | "proposal_sent" | "closed";
-export type AccommodationType = "hotel" | "residence";
-export type VehicleType = "standard" | "medium" | "premium";
+export type AccommodationType = string;
+export type VehicleType = string;
+export type GuideOptionId = "none" | "planning" | "with_guide";
 
 export interface QuoteLine {
   label: string;
   amount: number;
+}
+
+export interface QuoteSelections {
+  accommodationId: string;
+  accommodationLabel: string;
+  accommodationPriceId: string;
+  accommodationPriceLabel: string;
+  vehicleTypeId: string;
+  vehicleTypeLabel: string;
+  vehicleDestinationId: string;
+  vehicleDestinationLabel: string;
+  guideId: GuideOptionId;
+  guideLabel: string;
 }
 
 export interface PersonalizedQuote {
@@ -266,8 +280,46 @@ export interface PersonalizedQuote {
   accommodation: number;
   vehicle: number;
   activities: number;
+  guide: number;
   total: number;
   breakdown: QuoteLine[];
+  selections?: QuoteSelections;
+}
+
+export interface CatalogPriceOption {
+  id: string;
+  label: string;
+  amount: number;
+}
+
+export interface CatalogAccommodation {
+  id: string;
+  label: string;
+  description: string;
+  prices: CatalogPriceOption[];
+}
+
+export interface CatalogVehicleType {
+  id: string;
+  label: string;
+}
+
+export interface CatalogVehicleDestination {
+  id: string;
+  label: string;
+}
+
+export interface CatalogVehicleRate {
+  typeId: string;
+  destinationId: string;
+  pricePerDay: number;
+}
+
+export interface CatalogGuideOption {
+  id: GuideOptionId;
+  label: string;
+  description: string;
+  amount: number;
 }
 
 export interface PersonalizedActivity {
@@ -288,23 +340,11 @@ export interface PersonalizedCity {
 export interface PersonalizedCatalog {
   currency: string;
   note: string;
-  accommodations: {
-    id: AccommodationType;
-    label: string;
-    description: string;
-    adultPerNight?: number;
-    childUnder12PerNight?: number;
-    childUnder16PerNight?: number;
-    nightlyRate?: number;
-    includedPeople?: number;
-    extraPersonPerNight?: number;
-  }[];
-  vehicles: {
-    id: VehicleType;
-    label: string;
-    description: string;
-    pricePerDay: number;
-  }[];
+  accommodations: CatalogAccommodation[];
+  vehicleTypes: CatalogVehicleType[];
+  vehicleDestinations: CatalogVehicleDestination[];
+  vehicleRates: CatalogVehicleRate[];
+  guides: CatalogGuideOption[];
   cities: PersonalizedCity[];
 }
 
@@ -325,7 +365,10 @@ export interface CustomTripRequest {
   childrenUnder12?: number;
   childrenUnder16?: number;
   accommodation?: AccommodationType;
+  accommodationPriceId?: string;
   vehicle?: VehicleType;
+  vehicleDestination?: string;
+  guide?: GuideOptionId;
   cities?: string[];
   activityIds?: string[];
   nights?: number;

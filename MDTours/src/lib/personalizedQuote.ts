@@ -1,8 +1,12 @@
+import {
+  findVehicleRate,
+  isGuideOptionId,
+} from "./personalizedCatalog";
 import type {
-  AccommodationType,
+  GuideOptionId,
   PersonalizedCatalog,
   PersonalizedQuote,
-  VehicleType,
+  QuoteSelections,
 } from "./types";
 
 export interface QuoteInput {
@@ -11,21 +15,13 @@ export interface QuoteInput {
   childrenUnder16: number;
   departureDate: string;
   returnDate: string;
-  accommodation: AccommodationType | "";
-  vehicle: VehicleType | "";
+  accommodation: string;
+  accommodationPriceId: string;
+  vehicle: string;
+  vehicleDestination: string;
+  guide: GuideOptionId | "";
   activityIds: string[];
 }
-
-export const accommodationLabels: Record<AccommodationType, string> = {
-  hotel: "Hôtel",
-  residence: "Résidence meublée",
-};
-
-export const vehicleLabels: Record<VehicleType, string> = {
-  standard: "Standard",
-  medium: "Moyen",
-  premium: "Premium",
-};
 
 export function nightsBetween(departureDate: string, returnDate: string) {
   if (!departureDate || !returnDate) return 0;
@@ -35,8 +31,14 @@ export function nightsBetween(departureDate: string, returnDate: string) {
   return Number.isFinite(nights) ? Math.max(0, nights) : 0;
 }
 
-export function travelerCount(input: Pick<QuoteInput, "adults" | "childrenUnder12" | "childrenUnder16">) {
-  return Math.max(0, input.adults) + Math.max(0, input.childrenUnder12) + Math.max(0, input.childrenUnder16);
+export function travelerCount(
+  input: Pick<QuoteInput, "adults" | "childrenUnder12" | "childrenUnder16">
+) {
+  return (
+    Math.max(0, input.adults) +
+    Math.max(0, input.childrenUnder12) +
+    Math.max(0, input.childrenUnder16)
+  );
 }
 
 export function activityPrice(
@@ -61,40 +63,62 @@ export function buildPersonalizedQuote(
   const nights = nightsBetween(input.departureDate, input.returnDate);
   const vehicleDays = nights > 0 ? nights : input.departureDate ? 1 : 0;
   const breakdown: PersonalizedQuote["breakdown"] = [];
+  const selections: QuoteSelections = {
+    accommodationId: "",
+    accommodationLabel: "",
+    accommodationPriceId: "",
+    accommodationPriceLabel: "",
+    vehicleTypeId: "",
+    vehicleTypeLabel: "",
+    vehicleDestinationId: "",
+    vehicleDestinationLabel: "",
+    guideId: "none",
+    guideLabel: "",
+  };
 
   let accommodationTotal = 0;
   const lodging = catalog.accommodations.find((item) => item.id === input.accommodation);
-  if (lodging && nights > 0 && travelers > 0) {
-    if (lodging.id === "hotel") {
-      accommodationTotal =
-        nights *
-        (adults * (lodging.adultPerNight ?? 0) +
-          childrenUnder12 * (lodging.childUnder12PerNight ?? 0) +
-          childrenUnder16 * (lodging.childUnder16PerNight ?? 0));
-      breakdown.push({
-        label: `Hôtel · ${nights} nuit${nights > 1 ? "s" : ""}`,
-        amount: accommodationTotal,
-      });
-    } else {
-      const extraPeople = Math.max(0, travelers - (lodging.includedPeople ?? 0));
-      accommodationTotal =
-        nights *
-        ((lodging.nightlyRate ?? 0) + extraPeople * (lodging.extraPersonPerNight ?? 0));
-      breakdown.push({
-        label: `Résidence meublée · ${nights} nuit${nights > 1 ? "s" : ""}`,
-        amount: accommodationTotal,
-      });
-    }
+  const lodgingPrice = lodging?.prices.find((item) => item.id === input.accommodationPriceId);
+  if (lodging && lodgingPrice && nights > 0) {
+    accommodationTotal = nights * lodgingPrice.amount;
+    breakdown.push({
+      label: `${lodging.label} · ${lodgingPrice.label} · ${nights} nuit${nights > 1 ? "s" : ""}`,
+      amount: accommodationTotal,
+    });
+    selections.accommodationId = lodging.id;
+    selections.accommodationLabel = lodging.label;
+    selections.accommodationPriceId = lodgingPrice.id;
+    selections.accommodationPriceLabel = lodgingPrice.label;
+  } else if (lodging) {
+    selections.accommodationId = lodging.id;
+    selections.accommodationLabel = lodging.label;
   }
 
   let vehicleTotal = 0;
-  const car = catalog.vehicles.find((item) => item.id === input.vehicle);
-  if (car && vehicleDays > 0) {
-    vehicleTotal = vehicleDays * car.pricePerDay;
+  const vehicleType = catalog.vehicleTypes.find((item) => item.id === input.vehicle);
+  const destination = catalog.vehicleDestinations.find(
+    (item) => item.id === input.vehicleDestination
+  );
+  if (vehicleType && destination && vehicleDays > 0) {
+    const pricePerDay = findVehicleRate(catalog, vehicleType.id, destination.id);
+    vehicleTotal = vehicleDays * pricePerDay;
     breakdown.push({
-      label: `Véhicule ${car.label.toLowerCase()} · ${vehicleDays} jour${vehicleDays > 1 ? "s" : ""}`,
+      label: `${vehicleType.label} · ${destination.label} · ${vehicleDays} jour${vehicleDays > 1 ? "s" : ""}`,
       amount: vehicleTotal,
     });
+    selections.vehicleTypeId = vehicleType.id;
+    selections.vehicleTypeLabel = vehicleType.label;
+    selections.vehicleDestinationId = destination.id;
+    selections.vehicleDestinationLabel = destination.label;
+  } else {
+    if (vehicleType) {
+      selections.vehicleTypeId = vehicleType.id;
+      selections.vehicleTypeLabel = vehicleType.label;
+    }
+    if (destination) {
+      selections.vehicleDestinationId = destination.id;
+      selections.vehicleDestinationLabel = destination.label;
+    }
   }
 
   let activitiesTotal = 0;
@@ -111,6 +135,22 @@ export function buildPersonalizedQuote(
     }
   }
 
+  let guideTotal = 0;
+  const guide = isGuideOptionId(input.guide)
+    ? catalog.guides.find((item) => item.id === input.guide)
+    : undefined;
+  if (guide) {
+    guideTotal = guide.amount;
+    if (guideTotal > 0 || guide.id !== "none") {
+      breakdown.push({
+        label: guide.label,
+        amount: guideTotal,
+      });
+    }
+    selections.guideId = guide.id;
+    selections.guideLabel = guide.label;
+  }
+
   return {
     nights,
     vehicleDays,
@@ -118,7 +158,9 @@ export function buildPersonalizedQuote(
     accommodation: accommodationTotal,
     vehicle: vehicleTotal,
     activities: activitiesTotal,
-    total: accommodationTotal + vehicleTotal + activitiesTotal,
+    guide: guideTotal,
+    total: accommodationTotal + vehicleTotal + activitiesTotal + guideTotal,
     breakdown,
+    selections,
   };
 }

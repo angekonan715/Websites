@@ -8,16 +8,10 @@ import {
   updateCustomTrip,
 } from "@/lib/store";
 import { sendCustomTripQuoteEmail } from "@/lib/email";
+import { isGuideOptionId } from "@/lib/personalizedCatalog";
 import { buildPersonalizedQuote, travelerCount } from "@/lib/personalizedQuote";
 import { isOwnBooking } from "@/lib/records";
-import type {
-  AccommodationType,
-  CustomTripRequest,
-  VehicleType,
-} from "@/lib/types";
-
-const accommodations: AccommodationType[] = ["hotel", "residence"];
-const vehicles: VehicleType[] = ["standard", "medium", "premium"];
+import type { CustomTripRequest, GuideOptionId } from "@/lib/types";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -55,7 +49,10 @@ export async function POST(request: Request) {
       childrenUnder12?: number;
       childrenUnder16?: number;
       accommodation?: string;
+      accommodationPriceId?: string;
       vehicle?: string;
+      vehicleDestination?: string;
+      guide?: string;
       cities?: string[];
       activityIds?: string[];
       suggestion?: string;
@@ -67,12 +64,11 @@ export async function POST(request: Request) {
     const adults = Number(body.adults ?? 0);
     const childrenUnder12 = Number(body.childrenUnder12 ?? 0);
     const childrenUnder16 = Number(body.childrenUnder16 ?? 0);
-    const accommodation = accommodations.includes(body.accommodation as AccommodationType)
-      ? (body.accommodation as AccommodationType)
-      : null;
-    const vehicle = vehicles.includes(body.vehicle as VehicleType)
-      ? (body.vehicle as VehicleType)
-      : null;
+    const accommodationId = body.accommodation?.trim() ?? "";
+    const accommodationPriceId = body.accommodationPriceId?.trim() ?? "";
+    const vehicleId = body.vehicle?.trim() ?? "";
+    const vehicleDestinationId = body.vehicleDestination?.trim() ?? "";
+    const guideId = isGuideOptionId(body.guide) ? body.guide : "";
     const cities = Array.isArray(body.cities)
       ? body.cities.map((item) => String(item))
       : [];
@@ -82,11 +78,29 @@ export async function POST(request: Request) {
     const suggestion = body.suggestion?.trim() ?? "";
     const travelers = travelerCount({ adults, childrenUnder12, childrenUnder16 });
 
-    if (!phone || !departureDate || !returnDate || !accommodation || !vehicle) {
+    const catalog = await getPersonalizedCatalog();
+    const lodging = catalog.accommodations.find((item) => item.id === accommodationId);
+    const lodgingPrice = lodging?.prices.find((item) => item.id === accommodationPriceId);
+    const vehicleType = catalog.vehicleTypes.find((item) => item.id === vehicleId);
+    const vehicleDestination = catalog.vehicleDestinations.find(
+      (item) => item.id === vehicleDestinationId
+    );
+    const guide = catalog.guides.find((item) => item.id === guideId);
+
+    if (
+      !phone ||
+      !departureDate ||
+      !returnDate ||
+      !lodging ||
+      !lodgingPrice ||
+      !vehicleType ||
+      !vehicleDestination ||
+      !guide
+    ) {
       return NextResponse.json(
         {
           error:
-            "Indiquez le téléphone, les dates, l’hébergement et le type de véhicule.",
+            "Indiquez le téléphone, les dates, l’hébergement, le tarif, le véhicule, la destination et l’option de guide.",
         },
         { status: 400 }
       );
@@ -110,15 +124,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const catalog = await getPersonalizedCatalog();
     const quote = buildPersonalizedQuote(catalog, {
       adults,
       childrenUnder12,
       childrenUnder16,
       departureDate,
       returnDate,
-      accommodation,
-      vehicle,
+      accommodation: lodging.id,
+      accommodationPriceId: lodgingPrice.id,
+      vehicle: vehicleType.id,
+      vehicleDestination: vehicleDestination.id,
+      guide: guide.id as GuideOptionId,
       activityIds,
     });
 
@@ -143,8 +159,11 @@ export async function POST(request: Request) {
       adults,
       childrenUnder12,
       childrenUnder16,
-      accommodation,
-      vehicle,
+      accommodation: lodging.id,
+      accommodationPriceId: lodgingPrice.id,
+      vehicle: vehicleType.id,
+      vehicleDestination: vehicleDestination.id,
+      guide: guide.id,
       cities,
       activityIds,
       nights: quote.nights,

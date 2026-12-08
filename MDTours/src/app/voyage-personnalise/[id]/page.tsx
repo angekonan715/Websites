@@ -3,7 +3,7 @@ import Header from "@/components/Header";
 import { customTripStatusLabel, formatPrice } from "@/data/home";
 import { getCurrentUser } from "@/lib/auth";
 import { formatAdminDate } from "@/lib/csv";
-import { accommodationLabels, vehicleLabels } from "@/lib/personalizedQuote";
+import { tripChoiceSummary } from "@/lib/personalizedCatalog";
 import { customTripAmount, isOwnBooking } from "@/lib/records";
 import { getCustomTripById } from "@/lib/store";
 
@@ -57,11 +57,8 @@ export default async function CustomTripDetailPage({
                 {item.nights ? ` · ${item.nights} nuit${item.nights > 1 ? "s" : ""}` : ""}
               </p>
             ) : null}
-            {item.accommodation && item.vehicle ? (
-              <p className="mt-1 text-sm text-gray-500">
-                {accommodationLabels[item.accommodation]} · véhicule{" "}
-                {vehicleLabels[item.vehicle]}
-              </p>
+            {tripChoiceSummary(item) ? (
+              <p className="mt-1 text-sm text-gray-500">{tripChoiceSummary(item)}</p>
             ) : null}
             <p className="mt-3 inline-flex rounded-full bg-gold/10 px-3 py-1 text-xs font-semibold text-navy">
               {customTripStatusLabel[item.status] ?? item.status}

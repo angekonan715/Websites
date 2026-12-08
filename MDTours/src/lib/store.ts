@@ -44,6 +44,7 @@ import type {
   MegaMenus,
   HeroSettings,
 } from "./types";
+import { emptyPersonalizedCatalog, normalizePersonalizedCatalog } from "./personalizedCatalog";
 import { defaultMegaMenus, enrichMegaMenus } from "./megaMenus";
 
 const dataDir = path.join(process.cwd(), "data");
@@ -394,25 +395,18 @@ export async function saveHistoryTrips(items: HistoryTrip[]) {
   await writeCms(CMS_KEYS.history, items, () => writeJson(historyPath, items));
 }
 
-const emptyCatalog: PersonalizedCatalog = {
-  currency: "FCFA",
-  note: "",
-  accommodations: [],
-  vehicles: [],
-  cities: [],
-};
-
 export async function getPersonalizedCatalog() {
   const catalog = await readCms<PersonalizedCatalog | null>(
     CMS_KEYS.personalizedCatalog,
-    () => readJson<PersonalizedCatalog | null>(personalizedCatalogPath, emptyCatalog)
+    () => readJson<PersonalizedCatalog | null>(personalizedCatalogPath, emptyPersonalizedCatalog())
   );
-  return catalog ?? emptyCatalog;
+  return normalizePersonalizedCatalog(catalog ?? emptyPersonalizedCatalog());
 }
 
 export async function savePersonalizedCatalog(catalog: PersonalizedCatalog) {
-  await writeCms(CMS_KEYS.personalizedCatalog, catalog, () =>
-    writeJson(personalizedCatalogPath, catalog)
+  const next = normalizePersonalizedCatalog(catalog);
+  await writeCms(CMS_KEYS.personalizedCatalog, next, () =>
+    writeJson(personalizedCatalogPath, next)
   );
 }
 

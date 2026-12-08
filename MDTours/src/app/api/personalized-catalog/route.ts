@@ -34,7 +34,10 @@ export async function PUT(request: Request) {
     const catalog = await getPersonalizedCatalog();
 
     if (body.accommodations) catalog.accommodations = body.accommodations;
-    if (body.vehicles) catalog.vehicles = body.vehicles;
+    if (body.vehicleTypes) catalog.vehicleTypes = body.vehicleTypes;
+    if (body.vehicleDestinations) catalog.vehicleDestinations = body.vehicleDestinations;
+    if (body.vehicleRates) catalog.vehicleRates = body.vehicleRates;
+    if (body.guides) catalog.guides = body.guides;
     if (body.note !== undefined) catalog.note = body.note;
 
     if (body.cityName?.trim()) {
@@ -42,6 +45,9 @@ export async function PUT(request: Request) {
       const id = slugify(name);
       if (!catalog.cities.some((city) => city.id === id)) {
         catalog.cities.push({ id, name, activities: [] });
+      }
+      if (!catalog.vehicleDestinations.some((item) => item.id === id)) {
+        catalog.vehicleDestinations.push({ id, label: name });
       }
     }
 
@@ -60,6 +66,10 @@ export async function PUT(request: Request) {
     if (body.updateCity?.id && body.updateCity.name?.trim()) {
       const city = catalog.cities.find((item) => item.id === body.updateCity?.id);
       if (city) city.name = body.updateCity.name.trim();
+      const destination = catalog.vehicleDestinations.find(
+        (item) => item.id === body.updateCity?.id
+      );
+      if (destination) destination.label = body.updateCity.name.trim();
     }
 
     const activity = body.activity;

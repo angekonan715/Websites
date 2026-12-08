@@ -9,7 +9,7 @@ export default function CustomTripPage() {
       <PageHero
         kicker="Voyage personnalisé"
         title="Composez votre séjour"
-        subtitle="Voyageurs, dates, hébergement, véhicule et activités : le tarif se calcule au fur et à mesure."
+        subtitle="Voyageurs, dates, hébergement, véhicule, guide et activités : le tarif se calcule au fur et à mesure."
       />
       <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
         <CustomTripBuilder />

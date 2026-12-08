@@ -2,10 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { customTripStatusLabel, formatPrice } from "@/data/home";
-import {
-  accommodationLabels,
-  vehicleLabels,
-} from "@/lib/personalizedQuote";
+import { tripChoiceSummary } from "@/lib/personalizedCatalog";
 import type { CustomTripRequest } from "@/lib/types";
 
 export default function AdminCustomTrips() {
@@ -100,16 +97,20 @@ export default function AdminCustomTrips() {
                     ? ` · ${item.childrenUnder16} enfant(s) -16 ans`
                     : ""}
                 </p>
-                {item.accommodation && item.vehicle && (
+                {(tripChoiceSummary(item) || item.departureDate) && (
                   <p className="text-sm text-gray-500">
-                    {accommodationLabels[item.accommodation]} · véhicule{" "}
-                    {vehicleLabels[item.vehicle]}
-                    {item.departureDate
-                      ? ` · ${new Date(`${item.departureDate}T00:00:00`).toLocaleDateString("fr-FR")}`
-                      : ""}
-                    {item.returnDate
-                      ? ` → ${new Date(`${item.returnDate}T00:00:00`).toLocaleDateString("fr-FR")}`
-                      : ""}
+                    {[
+                      tripChoiceSummary(item),
+                      item.departureDate
+                        ? `${new Date(`${item.departureDate}T00:00:00`).toLocaleDateString("fr-FR")}${
+                            item.returnDate
+                              ? ` → ${new Date(`${item.returnDate}T00:00:00`).toLocaleDateString("fr-FR")}`
+                              : ""
+                          }`
+                        : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </p>
                 )}
                 {item.quote?.total ? (

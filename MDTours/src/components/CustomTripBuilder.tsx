@@ -8,25 +8,38 @@ import {
   Calendar,
   Car,
   Check,
+  ClipboardList,
+  Home,
   MapPin,
   Minus,
   Plus,
+  UserCheck,
+  UserX,
   Users,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import PhoneInput, { isValidInternationalPhone } from "@/components/PhoneInput";
 import { formatPrice } from "@/data/home";
+import { findVehicleRate } from "@/lib/personalizedCatalog";
 import {
   activityPrice,
   buildPersonalizedQuote,
   nightsBetween,
   travelerCount,
 } from "@/lib/personalizedQuote";
-import type {
-  AccommodationType,
-  PersonalizedCatalog,
-  VehicleType,
-} from "@/lib/types";
+import type { GuideOptionId, PersonalizedCatalog } from "@/lib/types";
+
+const lodgingIcons = {
+  studio: Home,
+  two_rooms: BedDouble,
+  three_rooms: Building2,
+} as const;
+
+const guideIcons = {
+  none: UserX,
+  planning: ClipboardList,
+  with_guide: UserCheck,
+} as const;
 
 function Stepper({
   label,
@@ -79,8 +92,11 @@ export default function CustomTripBuilder() {
   const [childrenUnder16, setChildrenUnder16] = useState(0);
   const [departureDate, setDepartureDate] = useState("");
   const [returnDate, setReturnDate] = useState("");
-  const [accommodation, setAccommodation] = useState<AccommodationType | "">("");
-  const [vehicle, setVehicle] = useState<VehicleType | "">("");
+  const [accommodation, setAccommodation] = useState("");
+  const [accommodationPriceId, setAccommodationPriceId] = useState("");
+  const [vehicle, setVehicle] = useState("");
+  const [vehicleDestination, setVehicleDestination] = useState("");
+  const [guide, setGuide] = useState<GuideOptionId | "">("");
   const [cities, setCities] = useState<string[]>([]);
   const [activityIds, setActivityIds] = useState<string[]>([]);
   const [suggestion, setSuggestion] = useState("");
@@ -112,6 +128,7 @@ export default function CustomTripBuilder() {
         accommodation: 0,
         vehicle: 0,
         activities: 0,
+        guide: 0,
         total: 0,
         breakdown: [],
       };
@@ -123,7 +140,10 @@ export default function CustomTripBuilder() {
       departureDate,
       returnDate,
       accommodation,
+      accommodationPriceId,
       vehicle,
+      vehicleDestination,
+      guide,
       activityIds,
     });
   }, [
@@ -134,7 +154,10 @@ export default function CustomTripBuilder() {
     departureDate,
     returnDate,
     accommodation,
+    accommodationPriceId,
     vehicle,
+    vehicleDestination,
+    guide,
     activityIds,
   ]);
 
@@ -171,8 +194,19 @@ export default function CustomTripBuilder() {
       setError("Indiquez au moins un voyageur.");
       return;
     }
-    if (!departureDate || !returnDate || !accommodation || !vehicle || cities.length === 0) {
-      setError("Complétez les dates, l’hébergement, le véhicule et au moins une ville.");
+    if (
+      !departureDate ||
+      !returnDate ||
+      !accommodation ||
+      !accommodationPriceId ||
+      !vehicle ||
+      !vehicleDestination ||
+      !guide ||
+      cities.length === 0
+    ) {
+      setError(
+        "Complétez les dates, l’hébergement, le véhicule, le guide et au moins une ville."
+      );
       return;
     }
     if (!isValidInternationalPhone(phone)) {
@@ -198,7 +232,10 @@ export default function CustomTripBuilder() {
           departureDate,
           returnDate,
           accommodation,
+          accommodationPriceId,
           vehicle,
+          vehicleDestination,
+          guide,
           cities,
           activityIds,
           suggestion,
@@ -226,7 +263,10 @@ export default function CustomTripBuilder() {
   }
 
   const selectedCities = catalog?.cities.filter((city) => cities.includes(city.id)) ?? [];
-  const lodgingIcon = { hotel: Building2, residence: BedDouble };
+  const selectedVehicleRate =
+    catalog && vehicle && vehicleDestination
+      ? findVehicleRate(catalog, vehicle, vehicleDestination)
+      : 0;
 
   return (
     <form
@@ -306,31 +346,57 @@ export default function CustomTripBuilder() {
         <section className="rounded-2xl border border-gray-100 p-4 shadow-card sm:rounded-3xl sm:p-6">
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">3</p>
           <h2 className="mt-2 text-xl font-bold text-navy">Hébergement</h2>
-          <p className="mt-1 text-sm text-gray-500">Hôtel ou résidence meublée.</p>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          <p className="mt-1 text-sm text-gray-500">
+            Studio, 2 pièces ou 3 pièces, puis le tarif correspondant.
+          </p>
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
             {(catalog?.accommodations ?? []).map((option) => {
-              const Icon = lodgingIcon[option.id];
+              const Icon =
+                lodgingIcons[option.id as keyof typeof lodgingIcons] ?? Home;
               const selected = accommodation === option.id;
               return (
-                <button
+                <div
                   key={option.id}
-                  type="button"
-                  onClick={() => setAccommodation(option.id)}
                   className={`rounded-2xl border p-5 text-left transition ${
-                    selected ? "border-gold bg-gold/10" : "border-gray-200 hover:border-gold/50"
+                    selected ? "border-gold bg-gold/10" : "border-gray-200"
                   }`}
                 >
-                  <Icon className="h-6 w-6 text-gold" />
-                  <p className="mt-3 font-semibold text-navy">{option.label}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-gray-500">
-                    {option.description}
-                  </p>
-                  <p className="mt-3 text-sm font-semibold text-navy">
-                    {option.id === "hotel"
-                      ? `${formatPrice(option.adultPerNight ?? 0)} FCFA / adulte / nuit`
-                      : `${formatPrice(option.nightlyRate ?? 0)} FCFA / nuit`}
-                  </p>
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAccommodation(option.id);
+                      setAccommodationPriceId(option.prices[0]?.id ?? "");
+                    }}
+                    className="w-full text-left"
+                  >
+                    <Icon className="h-6 w-6 text-gold" />
+                    <p className="mt-3 font-semibold text-navy">{option.label}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-gray-500">
+                      {option.description}
+                    </p>
+                  </button>
+                  {option.prices.length > 0 ? (
+                    <select
+                      value={selected ? accommodationPriceId : ""}
+                      onChange={(e) => {
+                        setAccommodation(option.id);
+                        setAccommodationPriceId(e.target.value);
+                      }}
+                      className="mt-3 w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-gold"
+                    >
+                      <option value="">Choisir un tarif</option>
+                      {option.prices.map((price) => (
+                        <option key={price.id} value={price.id}>
+                          {price.label} · {formatPrice(price.amount)} FCFA / nuit
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <p className="mt-3 text-xs text-gray-400">
+                      Tarifs à venir.
+                    </p>
+                  )}
+                </div>
               );
             })}
           </div>
@@ -342,22 +408,80 @@ export default function CustomTripBuilder() {
             <Car className="h-5 w-5 text-gold" />
             Véhicule
           </h2>
-          <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {(catalog?.vehicles ?? []).map((option) => {
-              const selected = vehicle === option.id;
+          <p className="mt-1 text-sm text-gray-500">
+            Type de véhicule et destination : le tarif s’affiche tout de suite.
+          </p>
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <label className="text-sm font-medium text-navy">
+              Type de véhicule
+              <select
+                value={vehicle}
+                onChange={(e) => setVehicle(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-gold"
+              >
+                <option value="">Choisir</option>
+                {(catalog?.vehicleTypes ?? []).map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="text-sm font-medium text-navy">
+              Destination
+              <select
+                value={vehicleDestination}
+                onChange={(e) => setVehicleDestination(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-gold"
+              >
+                <option value="">Choisir</option>
+                {(catalog?.vehicleDestinations ?? []).map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          {vehicle && vehicleDestination ? (
+            <p className="mt-3 text-sm font-semibold text-navy">
+              {formatPrice(selectedVehicleRate)} FCFA / jour
+            </p>
+          ) : (
+            <p className="mt-3 text-sm text-gray-500">
+              Le prix apparaît dès que les deux choix sont faits.
+            </p>
+          )}
+        </section>
+
+        <section className="rounded-2xl border border-gray-100 p-4 shadow-card sm:rounded-3xl sm:p-6">
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">5</p>
+          <h2 className="mt-2 text-xl font-bold text-navy">Guide</h2>
+          <p className="mt-1 text-sm text-gray-500">
+            Sans guide, planification et suivi, ou accompagnement sur place.
+          </p>
+          <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            {(catalog?.guides ?? []).map((option) => {
+              const Icon = guideIcons[option.id];
+              const selected = guide === option.id;
               return (
                 <button
                   key={option.id}
                   type="button"
-                  onClick={() => setVehicle(option.id)}
+                  onClick={() => setGuide(option.id)}
                   className={`rounded-2xl border p-5 text-left transition ${
                     selected ? "border-gold bg-gold/10" : "border-gray-200 hover:border-gold/50"
                   }`}
                 >
-                  <p className="font-semibold text-navy">{option.label}</p>
-                  <p className="mt-1 text-xs text-gray-500">{option.description}</p>
+                  <Icon className="h-6 w-6 text-gold" />
+                  <p className="mt-3 font-semibold text-navy">{option.label}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-gray-500">
+                    {option.description}
+                  </p>
                   <p className="mt-3 text-sm font-semibold text-navy">
-                    {formatPrice(option.pricePerDay)} FCFA / jour
+                    {option.amount > 0
+                      ? `${formatPrice(option.amount)} FCFA`
+                      : "Inclus / aucun frais"}
                   </p>
                 </button>
               );
@@ -366,7 +490,7 @@ export default function CustomTripBuilder() {
         </section>
 
         <section className="rounded-2xl border border-gray-100 p-4 shadow-card sm:rounded-3xl sm:p-6">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">5</p>
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">6</p>
           <h2 className="mt-2 flex items-center gap-2 text-xl font-bold text-navy">
             <MapPin className="h-5 w-5 text-gold" />
             Villes et activités

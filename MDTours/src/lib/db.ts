@@ -473,6 +473,8 @@ type CustomTripRow = {
 };
 
 function mapCustomTrip(row: CustomTripRow): CustomTripRequest {
+  const quote = asJson<CustomTripRequest["quote"]>(row.quote);
+  const selections = quote?.selections;
   return {
     id: row.id,
     reference: row.reference,
@@ -489,12 +491,15 @@ function mapCustomTrip(row: CustomTripRow): CustomTripRequest {
     adults: row.adults ?? undefined,
     childrenUnder12: row.children_under_12 ?? undefined,
     childrenUnder16: row.children_under_16 ?? undefined,
-    accommodation: row.accommodation ?? undefined,
-    vehicle: row.vehicle ?? undefined,
+    accommodation: row.accommodation ?? selections?.accommodationId ?? undefined,
+    accommodationPriceId: selections?.accommodationPriceId,
+    vehicle: row.vehicle ?? selections?.vehicleTypeId ?? undefined,
+    vehicleDestination: selections?.vehicleDestinationId,
+    guide: selections?.guideId,
     cities: asJson<string[]>(row.cities),
     activityIds: asJson<string[]>(row.activity_ids),
     nights: row.nights ?? undefined,
-    quote: asJson<CustomTripRequest["quote"]>(row.quote),
+    quote,
     budget: row.budget,
     suggestion: row.suggestion,
     status: row.status,

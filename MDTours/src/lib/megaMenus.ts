@@ -108,7 +108,7 @@ export const defaultMegaMenus: MegaMenus = {
       label: "Voyage personnalisé",
       href: "/voyage-personnalise",
       image: "/images/beach.png",
-      tagline: "Dates, hébergement, véhicule et activités à composer",
+      tagline: "Dates, hébergement, véhicule, guide et activités à composer",
       destinations: [
         {
           id: "creer",
