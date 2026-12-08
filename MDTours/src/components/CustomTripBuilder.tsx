@@ -20,13 +20,17 @@ import {
   UserCheck,
   UserX,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import PhoneInput, { isValidInternationalPhone } from "@/components/PhoneInput";
 import DateField from "@/components/DateField";
 import { formatPrice } from "@/data/home";
 import { formatLongDate, usePageLocale } from "@/lib/pageLocale";
-import { guideAmountForTravelers } from "@/lib/personalizedCatalog";
+import {
+  findVehicleRate,
+  guideAmountForTravelers,
+} from "@/lib/personalizedCatalog";
 import {
   activityPrice,
   buildPersonalizedQuote,
@@ -35,6 +39,7 @@ import {
   travelerCount,
 } from "@/lib/personalizedQuote";
 import type {
+  CatalogPriceOption,
   GuideOptionId,
   PersonalizedCatalog,
   PersonalizedQuote,
@@ -68,6 +73,131 @@ const transferChoices: {
   { id: "airport", label: "Aéroport", Icon: Plane },
   { id: "station", label: "Gare", Icon: TrainFront },
 ];
+
+function defaultGamme(prices: CatalogPriceOption[]) {
+  return prices.find((item) => /^standard$/i.test(item.label.trim())) ?? prices[0];
+}
+
+function matchingGamme(
+  prices: CatalogPriceOption[],
+  selected?: CatalogPriceOption,
+  selectedList?: CatalogPriceOption[]
+) {
+  if (!prices.length) return undefined;
+  if (selected) {
+    const wanted = selected.label.trim().toLowerCase();
+    const byLabel = prices.find(
+      (item) => item.label.trim().toLowerCase() === wanted
+    );
+    if (byLabel) return byLabel;
+    const index = selectedList?.findIndex((item) => item.id === selected.id) ?? -1;
+    if (index >= 0 && prices[index]) return prices[index];
+  }
+  return defaultGamme(prices);
+}
+
+function ChoiceCard({
+  selected,
+  onClick,
+  icon: Icon,
+  image,
+  title,
+  description,
+  meta,
+  price,
+  priceSuffix,
+  compact = false,
+  onImageClick,
+}: {
+  selected: boolean;
+  onClick: () => void;
+  icon?: LucideIcon;
+  image?: string;
+  title: string;
+  description?: string;
+  meta?: string;
+  price?: string;
+  priceSuffix?: string;
+  compact?: boolean;
+  onImageClick?: () => void;
+}) {
+  const showBody = Boolean(image || description || price || meta || selected);
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`overflow-hidden rounded-2xl border text-left shadow-sm transition ${
+        selected
+          ? "border-gold bg-gold/10 ring-2 ring-gold"
+          : "border-gray-200 bg-white hover:border-gold/50"
+      }`}
+    >
+      {image ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={image}
+          alt={title}
+          className={`w-full object-cover ${compact ? "h-24" : "h-32 sm:h-36"}`}
+          onClick={(event) => {
+            if (!onImageClick) return;
+            event.stopPropagation();
+            onImageClick();
+          }}
+        />
+      ) : (
+        <span
+          className={`flex flex-col justify-end ${
+            compact ? "min-h-[3.75rem] px-3 py-2" : "h-28 px-4 py-3 sm:h-32"
+          } ${selected ? "bg-navy" : "bg-[#F7F3EA]"}`}
+        >
+          {Icon ? (
+            <Icon className={`text-gold ${compact ? "mb-1 h-4 w-4" : "mb-2 h-5 w-5"}`} />
+          ) : null}
+          <span
+            className={`font-editorial font-semibold ${
+              compact ? "text-lg leading-tight" : "text-3xl leading-none"
+            } ${selected ? "text-white" : "text-navy"}`}
+          >
+            {title}
+          </span>
+        </span>
+      )}
+      {showBody ? (
+        <span className={`block ${compact ? "p-3" : "p-4"}`}>
+          {image ? (
+            <span className="block font-editorial text-2xl font-semibold text-navy">
+              {title}
+            </span>
+          ) : null}
+          {description ? (
+            <span className="mt-1 line-clamp-2 block text-xs leading-relaxed text-gray-600">
+              {description}
+            </span>
+          ) : null}
+          {price ? (
+            <span className="mt-2 block text-base font-bold tabular-nums text-navy transition-all">
+              {price}{" "}
+              {priceSuffix ? (
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">
+                  {priceSuffix}
+                </span>
+              ) : null}
+            </span>
+          ) : null}
+          {meta ? (
+            <span className="mt-1 block text-xs text-gray-500">{meta}</span>
+          ) : null}
+          {selected ? (
+            <span className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">
+              <Check className="h-3.5 w-3.5" />
+              Choisi
+            </span>
+          ) : null}
+        </span>
+      ) : null}
+    </button>
+  );
+}
 
 function lineKey(line: QuoteLine) {
   return line.id ?? line.label;
@@ -758,85 +888,49 @@ export default function CustomTripBuilder({
                 : "Chargement des hébergements…"}
             </p>
           ) : (
-            <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
               {(catalog?.accommodations ?? []).map((option) => {
                 const Icon =
                   lodgingIcons[option.id as keyof typeof lodgingIcons] ?? Home;
                 const selected = accommodation === option.id;
-                const amounts = (option.prices ?? []).map((item) => item.amount);
-                const from = amounts.length ? Math.min(...amounts) : Number.NaN;
-                const gammes = (option.prices ?? []).length;
+                const gamme = matchingGamme(
+                  option.prices ?? [],
+                  selectedLodgingPrice,
+                  selectedLodging?.prices
+                );
                 return (
-                  <button
+                  <ChoiceCard
                     key={option.id}
-                    type="button"
+                    selected={selected}
+                    icon={Icon}
+                    image={option.image}
+                    title={option.label}
+                    description={option.description}
+                    price={
+                      gamme ? formatPrice(gamme.amount) : undefined
+                    }
+                    priceSuffix="FCFA / nuit"
+                    meta={gamme?.label}
                     onClick={() => {
+                      const next =
+                        matchingGamme(
+                          option.prices ?? [],
+                          selectedLodgingPrice,
+                          selectedLodging?.prices
+                        ) ?? defaultGamme(option.prices ?? []);
                       setAccommodation(option.id);
-                      setAccommodationPriceId(option.prices?.[0]?.id ?? "");
+                      setAccommodationPriceId(next?.id ?? "");
                     }}
-                    className={`overflow-hidden rounded-3xl border text-left shadow-sm transition ${
-                      selected
-                        ? "border-gold bg-gold/10 ring-2 ring-gold"
-                        : "border-gray-200 bg-white hover:border-gold/50"
-                    }`}
-                  >
-                    {option.image ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={option.image}
-                        alt={option.label}
-                        className="h-48 w-full object-cover sm:h-56"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setPhotoPreview({ src: option.image ?? "", label: option.label });
-                        }}
-                      />
-                    ) : (
-                      <span
-                        className={`flex h-40 flex-col justify-end px-5 py-4 sm:h-48 ${
-                          selected ? "bg-navy" : "bg-[#F7F3EA]"
-                        }`}
-                      >
-                        <Icon className="mb-3 h-7 w-7 text-gold" />
-                        <span
-                          className={`font-editorial text-4xl font-semibold leading-none sm:text-5xl ${
-                            selected ? "text-white" : "text-navy"
-                          }`}
-                        >
-                          {option.label}
-                        </span>
-                      </span>
-                    )}
-                    <span className="block p-5">
-                      {option.image ? (
-                        <span className="block font-editorial text-3xl font-semibold text-navy">
-                          {option.label}
-                        </span>
-                      ) : null}
-                      <span className="mt-1 block text-sm leading-relaxed text-gray-600">
-                        {option.description}
-                      </span>
-                      {Number.isFinite(from) ? (
-                        <span className="mt-3 block text-lg font-bold tabular-nums text-navy">
-                          {formatPrice(from)}{" "}
-                          <span className="text-xs font-semibold uppercase tracking-wide text-gray-500">
-                            FCFA / nuit
-                          </span>
-                        </span>
-                      ) : null}
-                      {gammes > 0 ? (
-                        <span className="mt-1 block text-xs text-gray-500">
-                          {gammes} choix de confort
-                        </span>
-                      ) : null}
-                      {selected ? (
-                        <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-gold">
-                          <Check className="h-3.5 w-3.5" />
-                          Choisi
-                        </span>
-                      ) : null}
-                    </span>
-                  </button>
+                    onImageClick={
+                      option.image
+                        ? () =>
+                            setPhotoPreview({
+                              src: option.image ?? "",
+                              label: option.label,
+                            })
+                        : undefined
+                    }
+                  />
                 );
               })}
             </div>
@@ -917,43 +1011,27 @@ export default function CustomTripBuilder({
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(catalog?.cities ?? []).map((city) => {
               const selected = cities.includes(city.id);
+              const total = city.activities.length;
               const picked = city.activities.filter((item) =>
                 activityIds.includes(item.id)
               ).length;
               return (
-                <button
+                <ChoiceCard
                   key={city.id}
-                  type="button"
+                  selected={selected}
+                  icon={MapPin}
+                  title={city.name}
+                  meta={
+                    picked
+                      ? `${total === 1 ? "1 activité" : `${total} activités`} · ${
+                          picked === 1 ? "1 choisie" : `${picked} choisies`
+                        }`
+                      : total === 1
+                        ? "1 activité"
+                        : `${total} activités`
+                  }
                   onClick={() => toggleCity(city.id)}
-                  className={`relative overflow-hidden rounded-2xl border p-5 text-left transition ${
-                    selected
-                      ? "border-gold bg-navy text-white"
-                      : "border-gray-200 bg-[#F7F3EA] hover:border-gold/50"
-                  }`}
-                >
-                  <MapPin
-                    className={`h-4 w-4 ${selected ? "text-gold" : "text-gold"}`}
-                  />
-                  <span
-                    className={`mt-3 block font-editorial text-2xl font-semibold ${
-                      selected ? "text-white" : "text-navy"
-                    }`}
-                  >
-                    {city.name}
-                  </span>
-                  <span
-                    className={`mt-1 block text-xs ${
-                      selected ? "text-white/70" : "text-gray-500"
-                    }`}
-                  >
-                    {`${city.activities.length} activité${city.activities.length > 1 ? "s" : ""}${
-                      picked ? ` · ${picked} choisie${picked > 1 ? "s" : ""}` : ""
-                    }`}
-                  </span>
-                  {selected ? (
-                    <Check className="absolute right-4 top-4 h-4 w-4 text-gold" />
-                  ) : null}
-                </button>
+                />
               );
             })}
           </div>
@@ -978,46 +1056,27 @@ export default function CustomTripBuilder({
                         childrenUnder16,
                       });
                       return (
-                        <button
+                        <ChoiceCard
                           key={activity.id}
-                          type="button"
+                          compact
+                          selected={selected}
+                          title={activity.name}
+                          description={activity.description}
+                          price={formatPrice(amount)}
+                          priceSuffix="FCFA"
+                          meta={[
+                            `Adulte ${formatPrice(activity.adult)}`,
+                            activity.childUnder12 > 0
+                              ? `-12 ans ${formatPrice(activity.childUnder12)}`
+                              : "",
+                            activity.childUnder16 > 0
+                              ? `-16 ans ${formatPrice(activity.childUnder16)}`
+                              : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
                           onClick={() => toggleActivity(activity.id)}
-                          className={`rounded-2xl border p-4 text-left transition ${
-                            selected
-                              ? "border-gold bg-gold/10"
-                              : "border-gray-200 hover:border-gold/50"
-                          }`}
-                        >
-                          <span className="flex items-start justify-between gap-2">
-                            <span className="font-semibold text-navy">{activity.name}</span>
-                            <span
-                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
-                                selected
-                                  ? "border-gold bg-gold text-white"
-                                  : "border-gray-300"
-                              }`}
-                            >
-                              {selected ? <Check className="h-3 w-3" /> : null}
-                            </span>
-                          </span>
-                          {activity.description ? (
-                            <span className="mt-1 line-clamp-2 block text-xs text-gray-500">
-                              {activity.description}
-                            </span>
-                          ) : null}
-                          <span className="mt-3 block text-sm font-semibold text-navy">
-                            {formatPrice(amount)} FCFA
-                          </span>
-                          <span className="mt-0.5 block text-[11px] text-gray-400">
-                            Adulte {formatPrice(activity.adult)}
-                            {activity.childUnder12 > 0
-                              ? ` · -12 ans ${formatPrice(activity.childUnder12)}`
-                              : ""}
-                            {activity.childUnder16 > 0
-                              ? ` · -16 ans ${formatPrice(activity.childUnder16)}`
-                              : ""}
-                          </span>
-                        </button>
+                        />
                       );
                     })}
                   </div>
@@ -1047,22 +1106,34 @@ export default function CustomTripBuilder({
               const Icon =
                 vehicleIcons[option.id as keyof typeof vehicleIcons] ?? Car;
               const selected = vehicle === option.id;
+              const billedCities = selectedCities.filter((city) =>
+                city.activities.some((item) => activityIds.includes(item.id))
+              );
+              const amount =
+                catalog && billedCities.length
+                  ? billedCities.reduce(
+                      (sum, city) =>
+                        sum + findVehicleRate(catalog, option.id, city.id),
+                      0
+                    )
+                  : 0;
               return (
-                <button
+                <ChoiceCard
                   key={option.id}
-                  type="button"
+                  selected={selected}
+                  icon={Icon}
+                  title={option.label}
+                  price={amount > 0 ? formatPrice(amount) : undefined}
+                  priceSuffix={amount > 0 ? "FCFA" : undefined}
+                  meta={
+                    billedCities.length
+                      ? billedCities.length === 1
+                        ? billedCities[0].name
+                        : `${billedCities.length} villes`
+                      : "Selon les villes d’activités"
+                  }
                   onClick={() => setVehicle(option.id)}
-                  className={`rounded-2xl border p-5 text-left transition ${
-                    selected
-                      ? "border-gold bg-gold/10 ring-1 ring-gold/40"
-                      : "border-gray-200 hover:border-gold/50"
-                  }`}
-                >
-                  <Icon className="h-6 w-6 text-gold" />
-                  <p className="mt-3 font-editorial text-xl font-semibold text-navy">
-                    {option.label}
-                  </p>
-                </button>
+                />
               );
             })}
           </div>
@@ -1070,50 +1141,32 @@ export default function CustomTripBuilder({
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <div>
               <p className="text-sm font-medium text-navy">Pick-up</p>
-              <div className="mt-2 flex gap-2">
-                {transferChoices.map((place) => {
-                  const selected = vehiclePickup === place.id;
-                  const Icon = place.Icon;
-                  return (
-                    <button
-                      key={`pickup-${place.id}`}
-                      type="button"
-                      onClick={() => setVehiclePickup(place.id)}
-                      className={`inline-flex flex-1 items-center justify-center gap-2 rounded-full border px-3 py-2.5 text-sm font-semibold transition ${
-                        selected
-                          ? "border-gold bg-gold text-white"
-                          : "border-gray-200 text-navy hover:border-gold/50"
-                      }`}
-                    >
-                      <Icon className="h-4 w-4" />
-                      {place.label}
-                    </button>
-                  );
-                })}
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {transferChoices.map((place) => (
+                  <ChoiceCard
+                    key={`pickup-${place.id}`}
+                    compact
+                    selected={vehiclePickup === place.id}
+                    icon={place.Icon}
+                    title={place.label}
+                    onClick={() => setVehiclePickup(place.id)}
+                  />
+                ))}
               </div>
             </div>
             <div>
               <p className="text-sm font-medium text-navy">Drop-off</p>
-              <div className="mt-2 flex gap-2">
-                {transferChoices.map((place) => {
-                  const selected = vehicleDropoff === place.id;
-                  const Icon = place.Icon;
-                  return (
-                    <button
-                      key={`dropoff-${place.id}`}
-                      type="button"
-                      onClick={() => setVehicleDropoff(place.id)}
-                      className={`inline-flex flex-1 items-center justify-center gap-2 rounded-full border px-3 py-2.5 text-sm font-semibold transition ${
-                        selected
-                          ? "border-gold bg-gold text-white"
-                          : "border-gray-200 text-navy hover:border-gold/50"
-                      }`}
-                    >
-                      <Icon className="h-4 w-4" />
-                      {place.label}
-                    </button>
-                  );
-                })}
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {transferChoices.map((place) => (
+                  <ChoiceCard
+                    key={`dropoff-${place.id}`}
+                    compact
+                    selected={vehicleDropoff === place.id}
+                    icon={place.Icon}
+                    title={place.label}
+                    onClick={() => setVehicleDropoff(place.id)}
+                  />
+                ))}
               </div>
             </div>
           </div>
@@ -1125,37 +1178,33 @@ export default function CustomTripBuilder({
             {(catalog?.guides ?? []).map((option) => {
               const Icon = guideIcons[option.id as keyof typeof guideIcons] ?? UserCheck;
               const selected = guide === option.id;
+              const amount = guideAmountForTravelers(option, travelers);
               return (
-                <button
+                <ChoiceCard
                   key={option.id}
-                  type="button"
-                  onClick={() => setGuide(option.id)}
-                  className={`rounded-2xl border p-5 text-left transition ${
-                    selected
-                      ? "border-gold bg-gold/10 ring-1 ring-gold/40"
-                      : "border-gray-200 hover:border-gold/50"
-                  }`}
-                >
-                  <Icon className="h-6 w-6 text-gold" />
-                  <p className="mt-3 font-semibold text-navy">{option.label}</p>
-                  <p className="mt-1 text-xs leading-relaxed text-gray-500">
-                    {option.description}
-                  </p>
-                  <p className="mt-3 text-sm font-semibold text-navy">
-                    {option.id === "none"
-                      ? "Inclus / aucun frais"
-                      : guideAmountForTravelers(option, travelers) > 0
-                        ? `${formatPrice(guideAmountForTravelers(option, travelers))} FCFA`
-                        : "Tarif à confirmer"}
-                  </p>
-                  {option.id !== "none" ? (
-                    <p className="mt-1 text-xs text-gray-400">
-                      {travelers <= 2
+                  selected={selected}
+                  icon={Icon}
+                  title={option.label}
+                  description={option.description}
+                  price={
+                    option.id === "none"
+                      ? "Inclus"
+                      : amount > 0
+                        ? formatPrice(amount)
+                        : "À confirmer"
+                  }
+                  priceSuffix={
+                    option.id !== "none" && amount > 0 ? "FCFA" : undefined
+                  }
+                  meta={
+                    option.id === "none"
+                      ? "Aucun frais"
+                      : travelers <= 2
                         ? "Tarif 1 à 2 personnes"
-                        : "Tarif 3 personnes et plus"}
-                    </p>
-                  ) : null}
-                </button>
+                        : "Tarif 3 personnes et plus"
+                  }
+                  onClick={() => setGuide(option.id)}
+                />
               );
             })}
           </div>
