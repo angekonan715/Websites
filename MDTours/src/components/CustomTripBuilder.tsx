@@ -236,6 +236,7 @@ function OptionRow({
   image,
   onClick,
   onImageClick,
+  roomy = false,
 }: {
   selected: boolean;
   title: string;
@@ -243,12 +244,15 @@ function OptionRow({
   image?: string;
   onClick: () => void;
   onImageClick?: () => void;
+  roomy?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`flex w-full touch-manipulation items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition ${
+      className={`flex h-full w-full touch-manipulation items-center gap-2.5 rounded-xl border text-left transition ${
+        roomy ? "px-4 py-3.5" : "px-2.5 py-2"
+      } ${
         selected
           ? "border-navy bg-navy text-white shadow-sm"
           : "border-gray-200 bg-white hover:border-navy/40"
@@ -295,11 +299,13 @@ function GammeOptions({
   selectedId,
   onSelect,
   onPreview,
+  spread = false,
 }: {
   lodging: CatalogAccommodation;
   selectedId: string;
   onSelect: (id: string) => void;
   onPreview: (src: string, label: string) => void;
+  spread?: boolean;
 }) {
   if ((lodging.prices ?? []).length === 0) {
     return (
@@ -307,25 +313,43 @@ function GammeOptions({
     );
   }
   return (
-    <div className="mt-2 space-y-1.5 rounded-2xl border border-navy/10 bg-[#F7F3EA] p-2">
-      <p className="px-1.5 pt-0.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-navy/55">
+    <div
+      className={`mt-2 rounded-2xl border border-navy/10 bg-[#F7F3EA] ${
+        spread ? "p-4" : "p-2"
+      }`}
+    >
+      <p
+        className={`px-1.5 font-semibold uppercase tracking-[0.16em] text-navy/55 ${
+          spread ? "text-xs" : "pt-0.5 text-[10px]"
+        }`}
+      >
         Gamme · {lodging.label}
       </p>
-      {lodging.prices.map((price) => (
-        <OptionRow
-          key={price.id}
-          selected={selectedId === price.id}
-          title={price.label}
-          subtitle={`${formatPrice(price.amount)} FCFA / nuit`}
-          image={price.image}
-          onClick={() => onSelect(price.id)}
-          onImageClick={
-            price.image
-              ? () => onPreview(price.image ?? "", `${lodging.label} · ${price.label}`)
-              : undefined
-          }
-        />
-      ))}
+      <div
+        className={
+          spread
+            ? "mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3"
+            : "mt-1.5 space-y-1.5"
+        }
+      >
+        {lodging.prices.map((price) => (
+          <OptionRow
+            key={price.id}
+            roomy={spread}
+            selected={selectedId === price.id}
+            title={price.label}
+            subtitle={`${formatPrice(price.amount)} FCFA / nuit`}
+            image={price.image}
+            onClick={() => onSelect(price.id)}
+            onImageClick={
+              price.image
+                ? () =>
+                    onPreview(price.image ?? "", `${lodging.label} · ${price.label}`)
+                : undefined
+            }
+          />
+        ))}
+      </div>
     </div>
   );
 }
@@ -1062,16 +1086,29 @@ export default function CustomTripBuilder({
                       }
                     />
                     {selected ? (
-                      <GammeOptions
-                        lodging={option}
-                        selectedId={accommodationPriceId}
-                        onSelect={setAccommodationPriceId}
-                        onPreview={(src, label) => setPhotoPreview({ src, label })}
-                      />
+                      <div className="sm:hidden">
+                        <GammeOptions
+                          lodging={option}
+                          selectedId={accommodationPriceId}
+                          onSelect={setAccommodationPriceId}
+                          onPreview={(src, label) => setPhotoPreview({ src, label })}
+                        />
+                      </div>
                     ) : null}
                   </div>
                 );
               })}
+              {selectedLodging ? (
+                <div className="hidden sm:col-span-full sm:block">
+                  <GammeOptions
+                    spread
+                    lodging={selectedLodging}
+                    selectedId={accommodationPriceId}
+                    onSelect={setAccommodationPriceId}
+                    onPreview={(src, label) => setPhotoPreview({ src, label })}
+                  />
+                </div>
+              ) : null}
             </div>
           )}
 
@@ -1107,7 +1144,7 @@ export default function CustomTripBuilder({
                     onClick={() => toggleCity(city.id)}
                   />
                   {selected ? (
-                    <div className="mt-2 space-y-1.5 rounded-2xl border border-navy/10 bg-[#F7F3EA] p-2">
+                    <div className="mt-2 space-y-1.5 rounded-2xl border border-navy/10 bg-[#F7F3EA] p-2 sm:hidden">
                       {city.activities.map((activity) => {
                         const chosen = activityIds.includes(activity.id);
                         const amount = activityPrice(activity, {
@@ -1130,6 +1167,36 @@ export default function CustomTripBuilder({
                 </div>
               );
             })}
+            {selectedCities.map((city) => (
+              <div
+                key={`activites-${city.id}`}
+                className="mt-1 hidden rounded-2xl border border-navy/10 bg-[#F7F3EA] p-4 sm:col-span-full sm:block"
+              >
+                <p className="px-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-navy/55">
+                  Activités · {city.name}
+                </p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                  {city.activities.map((activity) => {
+                    const chosen = activityIds.includes(activity.id);
+                    const amount = activityPrice(activity, {
+                      adults,
+                      childrenUnder12,
+                      childrenUnder16,
+                    });
+                    return (
+                      <OptionRow
+                        key={activity.id}
+                        roomy
+                        selected={chosen}
+                        title={activity.name}
+                        subtitle={`${formatPrice(amount)} FCFA`}
+                        onClick={() => toggleActivity(activity.id)}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
         </Chapter>
 
