@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { Calendar, MapPin, PlayCircle, Star } from "lucide-react";
 import Header from "@/components/Header";
+import LocalizedDate from "@/components/LocalizedDate";
 import PageHero from "@/components/PageHero";
 import { getHistoryTrips, getTestimonials } from "@/lib/store";
 
@@ -80,10 +81,7 @@ export default async function HistoriquePage() {
                     </p>
                     <p className="mt-1 flex items-start gap-1.5 text-xs text-gray-500 sm:items-center sm:text-sm">
                       <Calendar className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold sm:mt-0 sm:h-4 sm:w-4" />
-                      {new Date(`${trip.date}T00:00:00`).toLocaleDateString(
-                        "fr-FR",
-                        { day: "numeric", month: "long", year: "numeric" }
-                      )}
+                      <LocalizedDate iso={trip.date} />
                     </p>
                     <p className="mt-3 hidden line-clamp-2 text-sm text-gray-600 sm:block">
                       {trip.description}

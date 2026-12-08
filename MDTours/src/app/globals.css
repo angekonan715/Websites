@@ -34,6 +34,25 @@
     cursor: pointer;
     opacity: 0.55;
   }
+
+  input.date-localized {
+    color: transparent;
+    caret-color: transparent;
+  }
+
+  input.date-localized::-webkit-datetime-edit,
+  input.date-localized::-webkit-datetime-edit-fields-wrapper,
+  input.date-localized::-webkit-datetime-edit-text,
+  input.date-localized::-webkit-datetime-edit-month-field,
+  input.date-localized::-webkit-datetime-edit-day-field,
+  input.date-localized::-webkit-datetime-edit-year-field {
+    color: transparent;
+  }
+
+  input.date-localized::-webkit-calendar-picker-indicator {
+    opacity: 0.7;
+    cursor: pointer;
+  }
 }
 
 @layer components {

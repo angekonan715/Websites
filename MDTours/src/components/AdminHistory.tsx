@@ -3,6 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import Image from "next/image";
 import { Trash2 } from "lucide-react";
+import DateField from "@/components/DateField";
 import type { HistoryTrip } from "@/lib/types";
 
 export default function AdminHistory() {
@@ -107,16 +108,7 @@ export default function AdminHistory() {
             className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-gold"
           />
         </label>
-        <label className="text-sm font-medium text-navy">
-          Date
-          <input
-            required
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-gold"
-          />
-        </label>
+        <DateField label="Date" required value={date} onChange={setDate} />
         <label className="text-sm font-medium text-navy">
           Photos
           <input

@@ -1,7 +1,7 @@
 "use client";
 
-import { FormEvent, ReactNode, useEffect, useState } from "react";
-import { Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { FormEvent, ReactNode, useEffect, useRef, useState } from "react";
+import { Check, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { formatPrice } from "@/data/home";
 import { TRANSFER_SERVICES } from "@/lib/personalizedCatalog";
 import type {
@@ -13,6 +13,32 @@ import type {
 
 function newCatalogId(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function SavedButton({
+  saved,
+  idle,
+}: {
+  saved: boolean;
+  idle: string;
+}) {
+  return (
+    <button
+      type="submit"
+      className={`mt-5 inline-flex items-center gap-1.5 px-4 py-2 text-xs ${
+        saved ? "rounded-sm bg-emerald-700 font-semibold uppercase tracking-[0.16em] text-white" : "btn-gold"
+      }`}
+    >
+      {saved ? (
+        <>
+          <Check className="h-3.5 w-3.5" />
+          Enregistré
+        </>
+      ) : (
+        idle
+      )}
+    </button>
+  );
 }
 
 function AdminBlock({
@@ -134,6 +160,8 @@ export default function AdminPersonalizedCatalog() {
   });
   const [newLodgingLabel, setNewLodgingLabel] = useState("");
   const [newLodgingDescription, setNewLodgingDescription] = useState("");
+  const [savedKey, setSavedKey] = useState("");
+  const savedTimer = useRef(0);
 
   async function load() {
     const response = await fetch("/api/personalized-catalog");
@@ -146,9 +174,14 @@ export default function AdminPersonalizedCatalog() {
     void load();
   }, []);
 
-  async function save(payload: Record<string, unknown> | FormData, photo = false) {
+  async function save(
+    payload: Record<string, unknown> | FormData,
+    photo = false,
+    key = "catalog"
+  ) {
     setError("");
     setMessage("");
+    setSavedKey("");
     const response = photo
       ? await fetch("/api/personalized-catalog/photos", {
           method: "POST",
@@ -168,7 +201,13 @@ export default function AdminPersonalizedCatalog() {
       return;
     }
     setCatalog(data.catalog ?? null);
-    setMessage(photo ? "Photo enregistrée." : "Catalogue mis à jour.");
+    setMessage("Enregistré.");
+    setSavedKey(key);
+    window.clearTimeout(savedTimer.current);
+    savedTimer.current = window.setTimeout(() => {
+      setSavedKey("");
+      setMessage("");
+    }, 4000);
     if (!photo) {
       setEditingActivityId("");
       setEditingCityId("");
@@ -189,22 +228,26 @@ export default function AdminPersonalizedCatalog() {
 
   async function addCity(event: FormEvent) {
     event.preventDefault();
-    await save({ cityName });
+    await save({ cityName }, false, "city");
     setCityName("");
   }
 
   async function addActivity(event: FormEvent) {
     event.preventDefault();
-    await save({
-      activity: {
-        cityId,
-        name: activityName,
-        description: activityDescription,
-        adult: Number(adult || 0),
-        childUnder12: Number(childUnder12 || 0),
-        childUnder16: Number(childUnder16 || 0),
+    await save(
+      {
+        activity: {
+          cityId,
+          name: activityName,
+          description: activityDescription,
+          adult: Number(adult || 0),
+          childUnder12: Number(childUnder12 || 0),
+          childUnder16: Number(childUnder16 || 0),
+        },
       },
-    });
+      false,
+      "activity"
+    );
     setActivityName("");
     setActivityDescription("");
     setAdult("");
@@ -219,24 +262,28 @@ export default function AdminPersonalizedCatalog() {
   async function saveLodging(event?: FormEvent) {
     event?.preventDefault();
     if (!catalog) return;
-    await save({ accommodations: catalog.accommodations });
+    await save({ accommodations: catalog.accommodations }, false, "lodging");
   }
 
   async function saveVehicles(event: FormEvent) {
     event.preventDefault();
     if (!catalog) return;
-    await save({
-      vehicleTypes: catalog.vehicleTypes,
-      vehicleDestinations: catalog.vehicleDestinations,
-      vehicleRates: catalog.vehicleRates,
-      vehicleTransferRates: catalog.vehicleTransferRates,
-    });
+    await save(
+      {
+        vehicleTypes: catalog.vehicleTypes,
+        vehicleDestinations: catalog.vehicleDestinations,
+        vehicleRates: catalog.vehicleRates,
+        vehicleTransferRates: catalog.vehicleTransferRates,
+      },
+      false,
+      "vehicles"
+    );
   }
 
   async function saveGuides(event: FormEvent) {
     event.preventDefault();
     if (!catalog) return;
-    await save({ guides: catalog.guides });
+    await save({ guides: catalog.guides }, false, "guides");
   }
 
   function updateLodging(
@@ -264,7 +311,7 @@ export default function AdminPersonalizedCatalog() {
     if (priceId) body.set("priceId", priceId);
     if (remove) body.set("remove", "1");
     if (file) body.set("file", file);
-    await save(body, true);
+    await save(body, true, "photo");
   }
 
   function addLodgingPrice(id: string) {
@@ -282,17 +329,21 @@ export default function AdminPersonalizedCatalog() {
     if (!catalog) return;
     const label = newLodgingLabel.trim();
     if (!label) return;
-    await save({
-      accommodations: [
-        ...catalog.accommodations,
-        {
-          id: newCatalogId("hebergement"),
-          label,
-          description: newLodgingDescription.trim(),
-          prices: [],
-        },
-      ],
-    });
+    await save(
+      {
+        accommodations: [
+          ...catalog.accommodations,
+          {
+            id: newCatalogId("hebergement"),
+            label,
+            description: newLodgingDescription.trim(),
+            prices: [],
+          },
+        ],
+      },
+      false,
+      "lodging"
+    );
     setNewLodgingLabel("");
     setNewLodgingDescription("");
   }
@@ -300,9 +351,13 @@ export default function AdminPersonalizedCatalog() {
   async function removeLodgingType(id: string) {
     if (!catalog || catalog.accommodations.length < 2) return;
     if (!confirm("Supprimer ce type d’hébergement et ses catégories ?")) return;
-    await save({
-      accommodations: catalog.accommodations.filter((item) => item.id !== id),
-    });
+    await save(
+      {
+        accommodations: catalog.accommodations.filter((item) => item.id !== id),
+      },
+      false,
+      "lodging"
+    );
   }
 
   function vehicleRate(typeId: string, destinationId: string) {
@@ -395,7 +450,15 @@ export default function AdminPersonalizedCatalog() {
         ))}
       </nav>
       {error ? <p className="mt-3 text-sm text-red-700">{error}</p> : null}
-      {message ? <p className="mt-3 text-sm text-green-700">{message}</p> : null}
+      {message ? (
+        <p
+          role="status"
+          className="sticky top-2 z-30 mt-3 inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-4 py-2.5 text-sm font-bold uppercase tracking-[0.16em] text-white shadow"
+        >
+          <Check className="h-4 w-4" />
+          Enregistré
+        </p>
+      ) : null}
 
       <AdminBlock
         id="admin-hebergement"
@@ -570,9 +633,7 @@ export default function AdminPersonalizedCatalog() {
               </div>
             ))}
           </div>
-          <button type="submit" className="btn-gold mt-5 px-4 py-2 text-xs">
-            Enregistrer l’hébergement
-          </button>
+          <SavedButton saved={savedKey === "lodging"} idle="Enregistrer l’hébergement" />
         </form>
 
         <form
@@ -836,9 +897,7 @@ export default function AdminPersonalizedCatalog() {
             </div>
           ) : null}
 
-          <button type="submit" className="btn-gold mt-5 px-4 py-2 text-xs">
-            Enregistrer les véhicules
-          </button>
+          <SavedButton saved={savedKey === "vehicles"} idle="Enregistrer les véhicules" />
         </form>
       </AdminBlock>
 
@@ -891,9 +950,7 @@ export default function AdminPersonalizedCatalog() {
               </div>
             ))}
           </div>
-          <button type="submit" className="btn-gold mt-5 px-4 py-2 text-xs">
-            Enregistrer le guide
-          </button>
+          <SavedButton saved={savedKey === "guides"} idle="Enregistrer le guide" />
         </form>
       </AdminBlock>
 

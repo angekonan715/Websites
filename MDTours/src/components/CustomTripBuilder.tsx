@@ -21,7 +21,9 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import PhoneInput, { isValidInternationalPhone } from "@/components/PhoneInput";
+import DateField from "@/components/DateField";
 import { formatPrice } from "@/data/home";
+import { formatLongDate, usePageLocale } from "@/lib/pageLocale";
 import { guideAmountForTravelers } from "@/lib/personalizedCatalog";
 import {
   activityPrice,
@@ -355,6 +357,7 @@ export default function CustomTripBuilder() {
     null
   );
   const [quoteOpen, setQuoteOpen] = useState(false);
+  const locale = usePageLocale();
   const today = useMemo(() => new Date().toISOString().split("T")[0], []);
 
   useEffect(() => {
@@ -567,32 +570,24 @@ export default function CustomTripBuilder() {
             Dates du séjour
           </h2>
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <label className="text-sm font-medium text-navy">
-              Date de départ
-              <input
-                required
-                type="date"
-                min={today}
-                value={departureDate}
-                onChange={(e) => setDepartureDate(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-gold"
-              />
-            </label>
-            <label className="text-sm font-medium text-navy">
-              Date de retour
-              <input
-                required
-                type="date"
-                min={departureDate || today}
-                value={returnDate}
-                onChange={(e) => setReturnDate(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-gold"
-              />
-            </label>
+            <DateField
+              label="Date de départ"
+              required
+              min={today}
+              value={departureDate}
+              onChange={setDepartureDate}
+            />
+            <DateField
+              label="Date de retour"
+              required
+              min={departureDate || today}
+              value={returnDate}
+              onChange={setReturnDate}
+            />
           </div>
           {days > 0 && (
             <p className="mt-3 text-sm text-gray-500">
-              {`${days} jour${days > 1 ? "s" : ""} · ${nights} nuit${nights > 1 ? "s" : ""} d’hébergement. Jour 1 : arrivée · jour ${days} : départ.`}
+              {`${formatLongDate(departureDate, locale)} → ${formatLongDate(returnDate, locale)} · ${days} jour${days > 1 ? "s" : ""} · ${nights} nuit${nights > 1 ? "s" : ""} d’hébergement.`}
             </p>
           )}
         </section>
@@ -613,7 +608,7 @@ export default function CustomTripBuilder() {
                 <div
                   key={option.id}
                   className={`rounded-2xl border p-4 text-left transition sm:p-5 ${
-                    selected ? "border-gold bg-gold/10" : "border-gray-200"
+                    selected ? "border-gold bg-gold/10 ring-1 ring-gold/40" : "border-gray-200"
                   }`}
                 >
                   <button
@@ -657,8 +652,8 @@ export default function CustomTripBuilder() {
                             }}
                             className={`flex w-full items-center gap-3 rounded-xl border p-2 text-left transition ${
                               chosen
-                                ? "border-gold bg-white"
-                                : "border-gray-200 bg-white hover:border-gold/50"
+                                ? "border-navy bg-navy text-white shadow-sm"
+                                : "border-gray-200 bg-white hover:border-navy/40"
                             }`}
                           >
                             {price.image ? (
@@ -676,15 +671,27 @@ export default function CustomTripBuilder() {
                                 }}
                               />
                             ) : (
-                              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-[10px] font-semibold text-gray-400">
+                              <span
+                                className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-lg text-[10px] font-semibold ${
+                                  chosen ? "bg-white/15 text-white/70" : "bg-gray-100 text-gray-400"
+                                }`}
+                              >
                                 Photo
                               </span>
                             )}
                             <span className="min-w-0 flex-1">
-                              <span className="block text-sm font-semibold text-navy">
+                              <span
+                                className={`block text-sm font-semibold ${
+                                  chosen ? "text-white" : "text-navy"
+                                }`}
+                              >
                                 {price.label}
                               </span>
-                              <span className="block text-xs text-gray-500">
+                              <span
+                                className={`block text-xs ${
+                                  chosen ? "text-white/75" : "text-gray-500"
+                                }`}
+                              >
                                 {formatPrice(price.amount)} FCFA / nuit
                               </span>
                             </span>

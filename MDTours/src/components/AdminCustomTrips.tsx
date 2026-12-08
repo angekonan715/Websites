@@ -2,10 +2,12 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { customTripStatusLabel, formatPrice } from "@/data/home";
+import { formatLongDate, usePageLocale } from "@/lib/pageLocale";
 import { tripChoiceSummary } from "@/lib/personalizedCatalog";
 import type { CustomTripRequest } from "@/lib/types";
 
 export default function AdminCustomTrips() {
+  const locale = usePageLocale();
   const [items, setItems] = useState<CustomTripRequest[]>([]);
   const [openId, setOpenId] = useState("");
   const [proposalTitle, setProposalTitle] = useState("");
@@ -102,9 +104,9 @@ export default function AdminCustomTrips() {
                     {[
                       tripChoiceSummary(item),
                       item.departureDate
-                        ? `${new Date(`${item.departureDate}T00:00:00`).toLocaleDateString("fr-FR")}${
+                        ? `${formatLongDate(item.departureDate, locale)}${
                             item.returnDate
-                              ? ` → ${new Date(`${item.returnDate}T00:00:00`).toLocaleDateString("fr-FR")}`
+                              ? ` → ${formatLongDate(item.returnDate, locale)}`
                               : ""
                           }`
                         : "",
