@@ -163,26 +163,29 @@ export function normalizePersonalizedCatalog(raw: unknown): PersonalizedCatalog 
   }));
 
   const rawLodging = asArray(source.accommodations);
-  const accommodations = isNewLodging(rawLodging)
-    ? DEFAULT_ACCOMMODATIONS.map((defaults) => {
-        const current = rawLodging
-          .map(asRecord)
-          .find((item) => item.id === defaults.id);
-        return {
-          ...defaults,
-          label: text(current?.label, defaults.label),
-          description: text(current?.description, defaults.description),
-          prices: asArray(current?.prices).map((price) => {
-            const row = asRecord(price);
+  const accommodations =
+    isNewLodging(rawLodging) && rawLodging.length > 0
+      ? rawLodging
+          .map((item) => {
+            const row = asRecord(item);
             return {
-              id: text(row.id) || `p-${Math.random().toString(36).slice(2, 8)}`,
-              label: text(row.label, "Tarif"),
-              amount: money(row.amount),
+              id: text(row.id) || `hebergement-${Math.random().toString(36).slice(2, 8)}`,
+              label: text(row.label, "Hébergement"),
+              description: text(row.description),
+              image: text(row.image) || undefined,
+              prices: asArray(row.prices).map((price) => {
+                const priceRow = asRecord(price);
+                return {
+                  id: text(priceRow.id) || `p-${Math.random().toString(36).slice(2, 8)}`,
+                  label: text(priceRow.label, "Tarif"),
+                  amount: money(priceRow.amount),
+                  image: text(priceRow.image) || undefined,
+                };
+              }),
             };
-          }),
-        };
-      })
-    : DEFAULT_ACCOMMODATIONS.map((item) => ({ ...item, prices: [] }));
+          })
+          .filter((item) => item.id && item.label)
+      : DEFAULT_ACCOMMODATIONS.map((item) => ({ ...item, prices: [] }));
 
   const rawTypes = asArray(source.vehicleTypes);
   const vehicleTypes =

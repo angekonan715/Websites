@@ -16,7 +16,7 @@ export const adminCategories = [
     id: "personnalise",
     group: "offre",
     label: "Voyages personnalisés",
-    description: "Tarifs du catalogue et demandes envoyées par les clients.",
+    description: "Catalogue (hébergement, véhicules, guide, villes) et demandes des clients.",
   },
   {
     id: "reservations",

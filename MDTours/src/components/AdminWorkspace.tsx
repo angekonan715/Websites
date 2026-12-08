@@ -351,17 +351,46 @@ function AdminWorkspaceInner() {
   );
 }
 
+function AdminPersonnalisePanel() {
+  const [tab, setTab] = useState<"catalogue" | "demandes">("catalogue");
+
+  return (
+    <div>
+      <div className="mb-6 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setTab("catalogue")}
+          className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+            tab === "catalogue"
+              ? "bg-gold text-white"
+              : "border border-gray-200 bg-white text-navy hover:border-gold"
+          }`}
+        >
+          Catalogue et tarifs
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab("demandes")}
+          className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+            tab === "demandes"
+              ? "bg-gold text-white"
+              : "border border-gray-200 bg-white text-navy hover:border-gold"
+          }`}
+        >
+          Demandes des clients
+        </button>
+      </div>
+      {tab === "catalogue" ? <AdminPersonalizedCatalog /> : <AdminCustomTrips />}
+    </div>
+  );
+}
+
 function renderCategory(id: AdminCategoryId) {
   switch (id) {
     case "voyages":
       return <AdminTrips />;
     case "personnalise":
-      return (
-        <div className="space-y-4">
-          <AdminPersonalizedCatalog />
-          <AdminCustomTrips />
-        </div>
-      );
+      return <AdminPersonnalisePanel />;
     case "reservations":
       return <AdminReservations />;
     case "clients":

@@ -302,12 +302,14 @@ export interface CatalogPriceOption {
   id: string;
   label: string;
   amount: number;
+  image?: string;
 }
 
 export interface CatalogAccommodation {
   id: string;
   label: string;
   description: string;
+  image?: string;
   prices: CatalogPriceOption[];
 }
 

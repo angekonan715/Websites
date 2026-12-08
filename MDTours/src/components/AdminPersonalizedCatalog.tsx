@@ -1,7 +1,7 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { FormEvent, ReactNode, useEffect, useState } from "react";
+import { Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { formatPrice } from "@/data/home";
 import { TRANSFER_SERVICES } from "@/lib/personalizedCatalog";
 import type {
@@ -13,6 +13,29 @@ import type {
 
 function newCatalogId(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function AdminBlock({
+  id,
+  step,
+  title,
+  hint,
+  children,
+}: {
+  id: string;
+  step: string;
+  title: string;
+  hint: string;
+  children: ReactNode;
+}) {
+  return (
+    <section id={id} className="mt-6 scroll-mt-24 rounded-2xl bg-white p-5 shadow-card">
+      <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">{step}</p>
+      <h3 className="mt-1 text-lg font-bold text-navy">{title}</h3>
+      <p className="mt-1 text-sm text-gray-500">{hint}</p>
+      <div className="mt-5">{children}</div>
+    </section>
+  );
 }
 
 type ActivityForm = {
@@ -109,6 +132,8 @@ export default function AdminPersonalizedCatalog() {
     childUnder12: "",
     childUnder16: "",
   });
+  const [newLodgingLabel, setNewLodgingLabel] = useState("");
+  const [newLodgingDescription, setNewLodgingDescription] = useState("");
 
   async function load() {
     const response = await fetch("/api/personalized-catalog");
@@ -121,14 +146,19 @@ export default function AdminPersonalizedCatalog() {
     void load();
   }, []);
 
-  async function save(payload: Record<string, unknown>) {
+  async function save(payload: Record<string, unknown> | FormData, photo = false) {
     setError("");
     setMessage("");
-    const response = await fetch("/api/personalized-catalog", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+    const response = photo
+      ? await fetch("/api/personalized-catalog/photos", {
+          method: "POST",
+          body: payload as FormData,
+        })
+      : await fetch("/api/personalized-catalog", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
     const data = (await response.json()) as {
       error?: string;
       catalog?: PersonalizedCatalog;
@@ -138,9 +168,11 @@ export default function AdminPersonalizedCatalog() {
       return;
     }
     setCatalog(data.catalog ?? null);
-    setMessage("Catalogue mis à jour.");
-    setEditingActivityId("");
-    setEditingCityId("");
+    setMessage(photo ? "Photo enregistrée." : "Catalogue mis à jour.");
+    if (!photo) {
+      setEditingActivityId("");
+      setEditingCityId("");
+    }
   }
 
   function startEditActivity(activity: PersonalizedActivity) {
@@ -184,17 +216,27 @@ export default function AdminPersonalizedCatalog() {
     setCatalog(next);
   }
 
-  async function savePrices(event: FormEvent<HTMLFormElement>) {
+  async function saveLodging(event?: FormEvent) {
+    event?.preventDefault();
+    if (!catalog) return;
+    await save({ accommodations: catalog.accommodations });
+  }
+
+  async function saveVehicles(event: FormEvent) {
     event.preventDefault();
     if (!catalog) return;
     await save({
-      accommodations: catalog.accommodations,
       vehicleTypes: catalog.vehicleTypes,
       vehicleDestinations: catalog.vehicleDestinations,
       vehicleRates: catalog.vehicleRates,
       vehicleTransferRates: catalog.vehicleTransferRates,
-      guides: catalog.guides,
     });
+  }
+
+  async function saveGuides(event: FormEvent) {
+    event.preventDefault();
+    if (!catalog) return;
+    await save({ guides: catalog.guides });
   }
 
   function updateLodging(
@@ -210,14 +252,57 @@ export default function AdminPersonalizedCatalog() {
     });
   }
 
+  async function uploadLodgingPhoto(
+    accommodationId: string,
+    file: File | null,
+    priceId?: string,
+    remove = false
+  ) {
+    if (!file && !remove) return;
+    const body = new FormData();
+    body.set("accommodationId", accommodationId);
+    if (priceId) body.set("priceId", priceId);
+    if (remove) body.set("remove", "1");
+    if (file) body.set("file", file);
+    await save(body, true);
+  }
+
   function addLodgingPrice(id: string) {
     updateLodging(id, (item) => ({
       ...item,
       prices: [
         ...item.prices,
-        { id: newCatalogId("tarif"), label: "Nouveau tarif", amount: 0 },
+        { id: newCatalogId("tarif"), label: "Nouvelle catégorie", amount: 0 },
       ],
     }));
+  }
+
+  async function addLodgingType(event: FormEvent) {
+    event.preventDefault();
+    if (!catalog) return;
+    const label = newLodgingLabel.trim();
+    if (!label) return;
+    await save({
+      accommodations: [
+        ...catalog.accommodations,
+        {
+          id: newCatalogId("hebergement"),
+          label,
+          description: newLodgingDescription.trim(),
+          prices: [],
+        },
+      ],
+    });
+    setNewLodgingLabel("");
+    setNewLodgingDescription("");
+  }
+
+  async function removeLodgingType(id: string) {
+    if (!catalog || catalog.accommodations.length < 2) return;
+    if (!confirm("Supprimer ce type d’hébergement et ses catégories ?")) return;
+    await save({
+      accommodations: catalog.accommodations.filter((item) => item.id !== id),
+    });
   }
 
   function vehicleRate(typeId: string, destinationId: string) {
@@ -283,74 +368,194 @@ export default function AdminPersonalizedCatalog() {
     );
   }
 
+  const jumpLinks = [
+    { href: "#admin-hebergement", label: "1. Hébergement" },
+    { href: "#admin-vehicules", label: "2. Véhicules" },
+    { href: "#admin-guide", label: "3. Guide" },
+    { href: "#admin-villes", label: "4. Villes et activités" },
+  ];
+
   return (
     <section>
-      <h3 className="text-lg font-bold text-navy">Tarifs du voyage personnalisé</h3>
+      <h3 className="text-lg font-bold text-navy">Catalogue et tarifs</h3>
       <p className="mt-1 text-sm text-gray-500">
-        Modifiez les villes, les activités et les tarifs. Les changements
-        apparaissent tout de suite sur le voyage personnalisé.
+        Quatre blocs distincts. Enregistrez le bloc modifié avant de passer au
+        suivant. Les changements apparaissent tout de suite sur le voyage
+        personnalisé.
       </p>
+      <nav className="mt-4 flex flex-wrap gap-2">
+        {jumpLinks.map((link) => (
+          <a
+            key={link.href}
+            href={link.href}
+            className="rounded-full border border-gray-200 px-3 py-1.5 text-xs font-semibold text-navy hover:border-gold"
+          >
+            {link.label}
+          </a>
+        ))}
+      </nav>
+      {error ? <p className="mt-3 text-sm text-red-700">{error}</p> : null}
+      {message ? <p className="mt-3 text-sm text-green-700">{message}</p> : null}
 
-      <form
-        onSubmit={(event) => void savePrices(event)}
-        className="mt-5 space-y-8 rounded-2xl bg-white p-5 shadow-card"
+      <AdminBlock
+        id="admin-hebergement"
+        step="1"
+        title="Hébergement"
+        hint="Un type = Studio, 2 pcs, 3 pcs, 4 pcs… Une catégorie = Standard, Prestige… Photo du type, puis photo de chaque catégorie. Le client les voit en choisissant."
       >
-        <div>
-          <h3 className="font-semibold text-navy">Hébergement</h3>
-          <p className="mt-1 text-sm text-gray-500">
-            Trois types fixes. Ajoutez sous chacun les tarifs qui apparaîtront
-            dans le menu déroulant.
-          </p>
-          <div className="mt-4 grid gap-4 lg:grid-cols-3">
+        <form onSubmit={(event) => void saveLodging(event)}>
+          <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
             {catalog.accommodations.map((option) => (
               <div key={option.id} className="rounded-2xl border border-gray-100 p-4">
-                <p className="font-semibold text-navy">{option.label}</p>
-                <p className="mt-1 text-xs text-gray-500">{option.description}</p>
-                <div className="mt-3 space-y-2">
+                {option.image ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={option.image}
+                    alt={option.label}
+                    className="mb-3 h-28 w-full rounded-xl object-cover"
+                  />
+                ) : null}
+                <div className="flex items-start gap-2">
+                  <input
+                    value={option.label}
+                    onChange={(e) =>
+                      updateLodging(option.id, (item) => ({
+                        ...item,
+                        label: e.target.value,
+                      }))
+                    }
+                    placeholder="Type, ex. 4 pcs"
+                    className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm font-semibold text-navy outline-none focus:border-gold"
+                  />
+                  {catalog.accommodations.length > 1 ? (
+                    <button
+                      type="button"
+                      aria-label={`Supprimer ${option.label}`}
+                      onClick={() => void removeLodgingType(option.id)}
+                      className="mt-2 shrink-0 text-red-600"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  ) : null}
+                </div>
+                <textarea
+                  value={option.description}
+                  onChange={(e) =>
+                    updateLodging(option.id, (item) => ({
+                      ...item,
+                      description: e.target.value,
+                    }))
+                  }
+                  rows={2}
+                  placeholder="Description visible par le client"
+                  className="mt-2 w-full rounded-lg border border-gray-200 px-3 py-2 text-xs text-gray-600 outline-none focus:border-gold"
+                />
+                <label className="mt-3 flex cursor-pointer items-center gap-2 text-xs font-semibold text-gold">
+                  <Upload className="h-3.5 w-3.5" />
+                  {option.image ? "Remplacer la photo du type" : "Photo du type"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0] ?? null;
+                      e.target.value = "";
+                      void uploadLodgingPhoto(option.id, file);
+                    }}
+                  />
+                </label>
+                {option.image ? (
+                  <button
+                    type="button"
+                    onClick={() => void uploadLodgingPhoto(option.id, null, undefined, true)}
+                    className="mt-1 text-xs font-semibold text-red-600"
+                  >
+                    Retirer la photo du type
+                  </button>
+                ) : null}
+                <p className="mt-4 text-xs font-semibold uppercase tracking-wide text-gray-400">
+                  Catégories et tarif par nuit
+                </p>
+                <div className="mt-2 space-y-3">
                   {option.prices.map((price) => (
-                    <div key={price.id} className="grid grid-cols-[1fr_7rem_auto] gap-2">
-                      <input
-                        value={price.label}
-                        onChange={(e) =>
-                          updateLodging(option.id, (item) => ({
-                            ...item,
-                            prices: item.prices.map((row) =>
-                              row.id === price.id ? { ...row, label: e.target.value } : row
-                            ),
-                          }))
-                        }
-                        placeholder="Libellé, ex. Accra centre"
-                        className="rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none focus:border-gold"
-                      />
-                      <input
-                        type="number"
-                        min={0}
-                        value={price.amount}
-                        onChange={(e) =>
-                          updateLodging(option.id, (item) => ({
-                            ...item,
-                            prices: item.prices.map((row) =>
-                              row.id === price.id
-                                ? { ...row, amount: Number(e.target.value || 0) }
-                                : row
-                            ),
-                          }))
-                        }
-                        className="rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none focus:border-gold"
-                      />
-                      <button
-                        type="button"
-                        aria-label="Supprimer ce tarif"
-                        onClick={() =>
-                          updateLodging(option.id, (item) => ({
-                            ...item,
-                            prices: item.prices.filter((row) => row.id !== price.id),
-                          }))
-                        }
-                        className="text-red-600"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                    <div key={price.id} className="rounded-xl border border-gray-100 p-2">
+                      <div className="grid grid-cols-[1fr_7rem_auto] gap-2">
+                        <input
+                          value={price.label}
+                          onChange={(e) =>
+                            updateLodging(option.id, (item) => ({
+                              ...item,
+                              prices: item.prices.map((row) =>
+                                row.id === price.id ? { ...row, label: e.target.value } : row
+                              ),
+                            }))
+                          }
+                          placeholder="Catégorie, ex. Standard"
+                          className="rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none focus:border-gold"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          value={price.amount}
+                          onChange={(e) =>
+                            updateLodging(option.id, (item) => ({
+                              ...item,
+                              prices: item.prices.map((row) =>
+                                row.id === price.id
+                                  ? { ...row, amount: Number(e.target.value || 0) }
+                                  : row
+                              ),
+                            }))
+                          }
+                          className="rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none focus:border-gold"
+                        />
+                        <button
+                          type="button"
+                          aria-label="Supprimer cette catégorie"
+                          onClick={() =>
+                            updateLodging(option.id, (item) => ({
+                              ...item,
+                              prices: item.prices.filter((row) => row.id !== price.id),
+                            }))
+                          }
+                          className="text-red-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                      {price.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={price.image}
+                          alt={price.label}
+                          className="mt-2 h-16 w-full rounded-lg object-cover"
+                        />
+                      ) : null}
+                      <label className="mt-2 flex cursor-pointer items-center gap-2 text-xs font-semibold text-gold">
+                        <Upload className="h-3.5 w-3.5" />
+                        {price.image ? "Remplacer la photo" : "Photo de la catégorie"}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0] ?? null;
+                            e.target.value = "";
+                            void uploadLodgingPhoto(option.id, file, price.id);
+                          }}
+                        />
+                      </label>
+                      {price.image ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void uploadLodgingPhoto(option.id, null, price.id, true)
+                          }
+                          className="mt-1 text-xs font-semibold text-red-600"
+                        >
+                          Retirer la photo
+                        </button>
+                      ) : null}
                     </div>
                   ))}
                 </div>
@@ -360,19 +565,53 @@ export default function AdminPersonalizedCatalog() {
                   className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-gold"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Ajouter un tarif
+                  Ajouter une catégorie
                 </button>
               </div>
             ))}
           </div>
-        </div>
+          <button type="submit" className="btn-gold mt-5 px-4 py-2 text-xs">
+            Enregistrer l’hébergement
+          </button>
+        </form>
 
-        <div>
-          <h3 className="font-semibold text-navy">Véhicules</h3>
-          <p className="mt-1 text-sm text-gray-500">
-            Tarif par ville d’activité (pas par jour de séjour). Pick-up et
-            drop-off se facturent à part.
+        <form
+          onSubmit={(event) => void addLodgingType(event)}
+          className="mt-6 rounded-2xl border border-dashed border-gold/40 bg-gold/5 p-4"
+        >
+          <p className="text-sm font-semibold text-navy">Ajouter un type d’hébergement</p>
+          <p className="mt-1 text-xs text-gray-500">
+            Exemple : 4 pcs, villa, appartement… Puis ajoutez ses catégories et
+            photos, et enregistrez.
           </p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+            <input
+              required
+              value={newLodgingLabel}
+              onChange={(e) => setNewLodgingLabel(e.target.value)}
+              placeholder="Nom, ex. 4 pcs"
+              className="rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-gold"
+            />
+            <input
+              value={newLodgingDescription}
+              onChange={(e) => setNewLodgingDescription(e.target.value)}
+              placeholder="Description (optionnel)"
+              className="rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-gold"
+            />
+            <button type="submit" className="btn-gold px-4 py-2 text-xs">
+              Ajouter le type
+            </button>
+          </div>
+        </form>
+      </AdminBlock>
+
+      <AdminBlock
+        id="admin-vehicules"
+        step="2"
+        title="Véhicules"
+        hint="Tarif par ville d’activité (pas par jour de séjour). Pick-up et drop-off se facturent à part."
+      >
+        <form onSubmit={(event) => void saveVehicles(event)}>
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
@@ -596,14 +835,21 @@ export default function AdminPersonalizedCatalog() {
               </div>
             </div>
           ) : null}
-        </div>
 
-        <div>
-          <h3 className="font-semibold text-navy">Guide</h3>
-          <p className="mt-1 text-sm text-gray-500">
-            1 à 2 personnes : un tarif. 3 personnes et plus : un autre tarif.
-          </p>
-          <div className="mt-4 grid gap-3 lg:grid-cols-3">
+          <button type="submit" className="btn-gold mt-5 px-4 py-2 text-xs">
+            Enregistrer les véhicules
+          </button>
+        </form>
+      </AdminBlock>
+
+      <AdminBlock
+        id="admin-guide"
+        step="3"
+        title="Guide"
+        hint="1 à 2 personnes : un tarif. 3 personnes et plus : un autre tarif."
+      >
+        <form onSubmit={(event) => void saveGuides(event)}>
+          <div className="grid gap-3 lg:grid-cols-3">
             {catalog.guides.map((item) => (
               <div key={item.id} className="rounded-2xl border border-gray-100 p-4 text-sm">
                 <p className="font-semibold text-navy">{item.label}</p>
@@ -645,16 +891,21 @@ export default function AdminPersonalizedCatalog() {
               </div>
             ))}
           </div>
-        </div>
+          <button type="submit" className="btn-gold mt-5 px-4 py-2 text-xs">
+            Enregistrer le guide
+          </button>
+        </form>
+      </AdminBlock>
 
-        <button type="submit" className="btn-gold px-4 py-2 text-xs">
-          Enregistrer les tarifs
-        </button>
-      </form>
-
+      <AdminBlock
+        id="admin-villes"
+        step="4"
+        title="Villes et activités"
+        hint="Les villes servent aussi de destinations véhicule. Ajoutez une ville, puis ses activités et tarifs."
+      >
       <form
         onSubmit={(event) => void addCity(event)}
-        className="mt-5 flex flex-col gap-3 rounded-2xl bg-white p-5 shadow-card sm:flex-row"
+        className="flex flex-col gap-3 sm:flex-row"
       >
         <input
           value={cityName}
@@ -669,7 +920,7 @@ export default function AdminPersonalizedCatalog() {
 
       <form
         onSubmit={(event) => void addActivity(event)}
-        className="mt-5 grid gap-3 rounded-2xl bg-white p-5 shadow-card sm:grid-cols-2"
+        className="mt-5 grid gap-3 rounded-2xl border border-gray-100 p-4 sm:grid-cols-2"
       >
         <label className="text-sm font-medium text-navy">
           Ville
@@ -738,12 +989,9 @@ export default function AdminPersonalizedCatalog() {
         </button>
       </form>
 
-      {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
-      {message && <p className="mt-3 text-sm text-green-700">{message}</p>}
-
       <div className="mt-6 space-y-4">
         {catalog.cities.map((city) => (
-          <article key={city.id} className="rounded-2xl bg-white p-5 shadow-card">
+          <article key={city.id} className="rounded-2xl border border-gray-100 p-4">
             {editingCityId === city.id ? (
               <div className="flex flex-col gap-2 sm:flex-row">
                 <input
@@ -863,6 +1111,7 @@ export default function AdminPersonalizedCatalog() {
           </article>
         ))}
       </div>
+      </AdminBlock>
     </section>
   );
 }
