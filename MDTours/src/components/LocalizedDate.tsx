@@ -11,7 +11,7 @@ export default function LocalizedDate({
 }) {
   const locale = usePageLocale();
   return (
-    <time dateTime={iso} className={className}>
+    <time dateTime={iso} className={className} suppressHydrationWarning>
       {formatLongDate(iso, locale)}
     </time>
   );

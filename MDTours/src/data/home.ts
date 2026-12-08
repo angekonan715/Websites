@@ -61,7 +61,8 @@ export const trustBadges = [
 ];
 
 export function formatPrice(price: number): string {
-  return price.toLocaleString("fr-FR");
+  const digits = Math.round(Number.isFinite(price) ? price : 0).toString();
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f");
 }
 
 export const agencyContact = {

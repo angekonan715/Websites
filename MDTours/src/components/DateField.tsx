@@ -23,6 +23,7 @@ export default function DateField({
       {label}
       <span className="relative mt-1 block">
         <span
+          suppressHydrationWarning
           className={`pointer-events-none absolute inset-y-0 left-3 right-10 z-[1] flex items-center text-sm ${
             shown ? "text-navy" : "text-gray-400"
           }`}
@@ -30,10 +31,10 @@ export default function DateField({
           {shown || "Choisir une date"}
         </span>
         <input
+          suppressHydrationWarning
           required={required}
           type="date"
-          lang={locale}
-          min={min}
+          min={min || undefined}
           value={value}
           onChange={(event) => onChange(event.target.value)}
           className="date-localized w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-gold"

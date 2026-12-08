@@ -108,6 +108,17 @@ function text(value: unknown, fallback = "") {
   return typeof value === "string" ? value : fallback;
 }
 
+function stableId(prefix: string, label: string, index: number) {
+  const slug =
+    label
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "item";
+  return `${prefix}-${slug}-${index}`;
+}
+
 function money(value: unknown) {
   const amount = Number(value ?? 0);
   return Number.isFinite(amount) && amount >= 0 ? amount : 0;
@@ -219,19 +230,21 @@ export function normalizePersonalizedCatalog(raw: unknown): PersonalizedCatalog 
   const accommodations =
     isNewLodging(rawLodging) && rawLodging.length > 0
       ? rawLodging
-          .map((item) => {
+          .map((item, index) => {
             const row = asRecord(item);
+            const label = text(row.label, "Hébergement");
             return {
-              id: text(row.id) || `hebergement-${Math.random().toString(36).slice(2, 8)}`,
-              label: text(row.label, "Hébergement"),
+              id: text(row.id) || stableId("hebergement", label, index),
+              label,
               description: text(row.description),
               image: text(row.image) || undefined,
               prices: uniquifyLabels(
-                asArray(row.prices).map((price) => {
+                asArray(row.prices).map((price, priceIndex) => {
                   const priceRow = asRecord(price);
+                  const priceLabel = text(priceRow.label, "Tarif");
                   return {
-                    id: text(priceRow.id) || `p-${Math.random().toString(36).slice(2, 8)}`,
-                    label: text(priceRow.label, "Tarif"),
+                    id: text(priceRow.id) || stableId("p", priceLabel, priceIndex),
+                    label: priceLabel,
                     amount: money(priceRow.amount),
                     image: text(priceRow.image) || undefined,
                   };
@@ -245,11 +258,12 @@ export function normalizePersonalizedCatalog(raw: unknown): PersonalizedCatalog 
   const rawTypes = asArray(source.vehicleTypes);
   const vehicleTypes =
     rawTypes.length > 0
-      ? rawTypes.map((item) => {
+      ? rawTypes.map((item, index) => {
           const row = asRecord(item);
+          const label = text(row.label, "Véhicule");
           return {
-            id: text(row.id) || `v-${Math.random().toString(36).slice(2, 8)}`,
-            label: text(row.label, "Véhicule"),
+            id: text(row.id) || stableId("v", label, index),
+            label,
           };
         })
       : DEFAULT_VEHICLE_TYPES.map((item) => ({ ...item }));
@@ -257,11 +271,12 @@ export function normalizePersonalizedCatalog(raw: unknown): PersonalizedCatalog 
   const rawDestinations = asArray(source.vehicleDestinations);
   const vehicleDestinations =
     rawDestinations.length > 0
-      ? rawDestinations.map((item) => {
+      ? rawDestinations.map((item, index) => {
           const row = asRecord(item);
+          const label = text(row.label, "Destination");
           return {
-            id: text(row.id) || `d-${Math.random().toString(36).slice(2, 8)}`,
-            label: text(row.label, "Destination"),
+            id: text(row.id) || stableId("d", label, index),
+            label,
           };
         })
       : destinationsFromCities(cities);

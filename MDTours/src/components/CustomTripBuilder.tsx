@@ -116,10 +116,10 @@ function QuoteBreakdown({
         <dd>{nights}</dd>
       </div>
       {quote.breakdown.length === 0 ? (
-        <p className="pt-1 text-xs leading-relaxed text-white/55">
+        <div className="pt-1 text-xs leading-relaxed text-white/55">
           Chaque choix s’ajoute ici : hébergement, véhicule, pick-up, activités,
           guide.
-        </p>
+        </div>
       ) : (
         quote.breakdown.map((line, index) => {
           const key = lineKey(line);
@@ -366,7 +366,10 @@ export default function CustomTripBuilder({
   );
   const [quoteOpen, setQuoteOpen] = useState(false);
   const locale = usePageLocale();
-  const today = useMemo(() => new Date().toISOString().split("T")[0], []);
+  const [today, setToday] = useState("");
+  useEffect(() => {
+    setToday(new Date().toISOString().split("T")[0]);
+  }, []);
 
   useEffect(() => {
     if (user?.name) setName(user.name);
