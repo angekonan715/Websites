@@ -1,12 +1,18 @@
 import {
+  findTransferRate,
   findVehicleRate,
+  guideAmountForTravelers,
   isGuideOptionId,
+  isTransferPlace,
+  TRANSFER_PLACE_LABELS,
+  transferServiceId,
 } from "./personalizedCatalog";
 import type {
   GuideOptionId,
   PersonalizedCatalog,
   PersonalizedQuote,
   QuoteSelections,
+  TransferPlace,
 } from "./types";
 
 export interface QuoteInput {
@@ -18,7 +24,8 @@ export interface QuoteInput {
   accommodation: string;
   accommodationPriceId: string;
   vehicle: string;
-  vehicleDestination: string;
+  vehiclePickup: TransferPlace | "";
+  vehicleDropoff: TransferPlace | "";
   guide: GuideOptionId | "";
   activityIds: string[];
 }
@@ -29,6 +36,11 @@ export function nightsBetween(departureDate: string, returnDate: string) {
   const end = new Date(`${returnDate}T00:00:00`);
   const nights = Math.round((end.getTime() - start.getTime()) / 86_400_000);
   return Number.isFinite(nights) ? Math.max(0, nights) : 0;
+}
+
+export function stayDays(nights: number, hasDates = false) {
+  if (nights > 0) return nights + 1;
+  return hasDates ? 1 : 0;
 }
 
 export function travelerCount(
@@ -61,7 +73,7 @@ export function buildPersonalizedQuote(
   const childrenUnder16 = Math.max(0, input.childrenUnder16);
   const travelers = adults + childrenUnder12 + childrenUnder16;
   const nights = nightsBetween(input.departureDate, input.returnDate);
-  const vehicleDays = nights > 0 ? nights : input.departureDate ? 1 : 0;
+  const days = stayDays(nights, Boolean(input.departureDate && input.returnDate));
   const breakdown: PersonalizedQuote["breakdown"] = [];
   const selections: QuoteSelections = {
     accommodationId: "",
@@ -70,8 +82,10 @@ export function buildPersonalizedQuote(
     accommodationPriceLabel: "",
     vehicleTypeId: "",
     vehicleTypeLabel: "",
-    vehicleDestinationId: "",
-    vehicleDestinationLabel: "",
+    vehiclePickup: "",
+    vehiclePickupLabel: "",
+    vehicleDropoff: "",
+    vehicleDropoffLabel: "",
     guideId: "none",
     guideLabel: "",
   };
@@ -82,6 +96,7 @@ export function buildPersonalizedQuote(
   if (lodging && lodgingPrice && nights > 0) {
     accommodationTotal = nights * lodgingPrice.amount;
     breakdown.push({
+      id: `lodging-${lodging.id}-${lodgingPrice.id}`,
       label: `${lodging.label} · ${lodgingPrice.label} · ${nights} nuit${nights > 1 ? "s" : ""}`,
       amount: accommodationTotal,
     });
@@ -95,29 +110,68 @@ export function buildPersonalizedQuote(
   }
 
   let vehicleTotal = 0;
+  let vehicleDays = 0;
   const vehicleType = catalog.vehicleTypes.find((item) => item.id === input.vehicle);
-  const destination = catalog.vehicleDestinations.find(
-    (item) => item.id === input.vehicleDestination
-  );
-  if (vehicleType && destination && vehicleDays > 0) {
-    const pricePerDay = findVehicleRate(catalog, vehicleType.id, destination.id);
-    vehicleTotal = vehicleDays * pricePerDay;
-    breakdown.push({
-      label: `${vehicleType.label} · ${destination.label} · ${vehicleDays} jour${vehicleDays > 1 ? "s" : ""}`,
-      amount: vehicleTotal,
-    });
+  if (vehicleType) {
     selections.vehicleTypeId = vehicleType.id;
     selections.vehicleTypeLabel = vehicleType.label;
-    selections.vehicleDestinationId = destination.id;
-    selections.vehicleDestinationLabel = destination.label;
-  } else {
-    if (vehicleType) {
-      selections.vehicleTypeId = vehicleType.id;
-      selections.vehicleTypeLabel = vehicleType.label;
+
+    const pickup = isTransferPlace(input.vehiclePickup) ? input.vehiclePickup : "";
+    const dropoff = isTransferPlace(input.vehicleDropoff) ? input.vehicleDropoff : "";
+    if (pickup) {
+      const amount = findTransferRate(
+        catalog,
+        vehicleType.id,
+        transferServiceId("pickup", pickup)
+      );
+      vehicleTotal += amount;
+      selections.vehiclePickup = pickup;
+      selections.vehiclePickupLabel = `Pick-up ${TRANSFER_PLACE_LABELS[pickup]}`;
+      breakdown.push({
+        id: `pickup-${vehicleType.id}-${pickup}`,
+        label: `${vehicleType.label} · ${selections.vehiclePickupLabel}`,
+        amount,
+      });
     }
-    if (destination) {
-      selections.vehicleDestinationId = destination.id;
-      selections.vehicleDestinationLabel = destination.label;
+    if (dropoff) {
+      const amount = findTransferRate(
+        catalog,
+        vehicleType.id,
+        transferServiceId("dropoff", dropoff)
+      );
+      vehicleTotal += amount;
+      selections.vehicleDropoff = dropoff;
+      selections.vehicleDropoffLabel = `Drop-off ${TRANSFER_PLACE_LABELS[dropoff]}`;
+      breakdown.push({
+        id: `dropoff-${vehicleType.id}-${dropoff}`,
+        label: `${vehicleType.label} · ${selections.vehicleDropoffLabel}`,
+        amount,
+      });
+    }
+
+    const selected = new Set(input.activityIds);
+    const cityNames: string[] = [];
+    for (const city of catalog.cities) {
+      if (!city.activities.some((activity) => selected.has(activity.id))) continue;
+      const destination =
+        catalog.vehicleDestinations.find((item) => item.id === city.id) ??
+        catalog.vehicleDestinations.find((item) => item.label === city.name);
+      const amount = findVehicleRate(
+        catalog,
+        vehicleType.id,
+        destination?.id ?? city.id
+      );
+      vehicleTotal += amount;
+      vehicleDays += 1;
+      cityNames.push(city.name);
+      breakdown.push({
+        id: `vehicle-${vehicleType.id}-${city.id}`,
+        label: `${vehicleType.label} · ${city.name}`,
+        amount,
+      });
+    }
+    if (cityNames.length) {
+      selections.vehicleDestinationLabel = cityNames.join(", ");
     }
   }
 
@@ -129,6 +183,7 @@ export function buildPersonalizedQuote(
       const amount = activityPrice(activity, { adults, childrenUnder12, childrenUnder16 });
       activitiesTotal += amount;
       breakdown.push({
+        id: `activity-${activity.id}`,
         label: `${activity.name} (${city.name})`,
         amount,
       });
@@ -140,10 +195,18 @@ export function buildPersonalizedQuote(
     ? catalog.guides.find((item) => item.id === input.guide)
     : undefined;
   if (guide) {
-    guideTotal = guide.amount;
+    guideTotal = guideAmountForTravelers(guide, travelers);
     if (guideTotal > 0 || guide.id !== "none") {
+      const band = (guide.prices ?? []).find(
+        (item) => travelers >= item.minPeople && travelers <= item.maxPeople
+      );
+      const peopleNote =
+        guide.id !== "none" && band
+          ? ` · ${band.minPeople === 1 ? "1 à 2 pers." : `${band.minPeople} pers. et plus`}`
+          : "";
       breakdown.push({
-        label: guide.label,
+        id: `guide-${guide.id}`,
+        label: `${guide.label}${peopleNote}`,
         amount: guideTotal,
       });
     }
@@ -153,6 +216,7 @@ export function buildPersonalizedQuote(
 
   return {
     nights,
+    days,
     vehicleDays,
     travelers,
     accommodation: accommodationTotal,

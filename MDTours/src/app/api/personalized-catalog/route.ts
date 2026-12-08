@@ -37,6 +37,7 @@ export async function PUT(request: Request) {
     if (body.vehicleTypes) catalog.vehicleTypes = body.vehicleTypes;
     if (body.vehicleDestinations) catalog.vehicleDestinations = body.vehicleDestinations;
     if (body.vehicleRates) catalog.vehicleRates = body.vehicleRates;
+    if (body.vehicleTransferRates) catalog.vehicleTransferRates = body.vehicleTransferRates;
     if (body.guides) catalog.guides = body.guides;
     if (body.note !== undefined) catalog.note = body.note;
 

@@ -8,7 +8,7 @@ import {
   updateCustomTrip,
 } from "@/lib/store";
 import { sendCustomTripQuoteEmail } from "@/lib/email";
-import { isGuideOptionId } from "@/lib/personalizedCatalog";
+import { isGuideOptionId, isTransferPlace } from "@/lib/personalizedCatalog";
 import { buildPersonalizedQuote, travelerCount } from "@/lib/personalizedQuote";
 import { isOwnBooking } from "@/lib/records";
 import type { CustomTripRequest, GuideOptionId } from "@/lib/types";
@@ -51,7 +51,8 @@ export async function POST(request: Request) {
       accommodation?: string;
       accommodationPriceId?: string;
       vehicle?: string;
-      vehicleDestination?: string;
+      vehiclePickup?: string;
+      vehicleDropoff?: string;
       guide?: string;
       cities?: string[];
       activityIds?: string[];
@@ -67,7 +68,8 @@ export async function POST(request: Request) {
     const accommodationId = body.accommodation?.trim() ?? "";
     const accommodationPriceId = body.accommodationPriceId?.trim() ?? "";
     const vehicleId = body.vehicle?.trim() ?? "";
-    const vehicleDestinationId = body.vehicleDestination?.trim() ?? "";
+    const vehiclePickup = isTransferPlace(body.vehiclePickup) ? body.vehiclePickup : "";
+    const vehicleDropoff = isTransferPlace(body.vehicleDropoff) ? body.vehicleDropoff : "";
     const guideId = isGuideOptionId(body.guide) ? body.guide : "";
     const cities = Array.isArray(body.cities)
       ? body.cities.map((item) => String(item))
@@ -82,9 +84,6 @@ export async function POST(request: Request) {
     const lodging = catalog.accommodations.find((item) => item.id === accommodationId);
     const lodgingPrice = lodging?.prices.find((item) => item.id === accommodationPriceId);
     const vehicleType = catalog.vehicleTypes.find((item) => item.id === vehicleId);
-    const vehicleDestination = catalog.vehicleDestinations.find(
-      (item) => item.id === vehicleDestinationId
-    );
     const guide = catalog.guides.find((item) => item.id === guideId);
 
     if (
@@ -94,13 +93,14 @@ export async function POST(request: Request) {
       !lodging ||
       !lodgingPrice ||
       !vehicleType ||
-      !vehicleDestination ||
+      !vehiclePickup ||
+      !vehicleDropoff ||
       !guide
     ) {
       return NextResponse.json(
         {
           error:
-            "Indiquez le téléphone, les dates, l’hébergement, le tarif, le véhicule, la destination et l’option de guide.",
+            "Indiquez le téléphone, les dates, l’hébergement, le tarif, le véhicule, le pick-up, le drop-off et l’option de guide.",
         },
         { status: 400 }
       );
@@ -133,7 +133,8 @@ export async function POST(request: Request) {
       accommodation: lodging.id,
       accommodationPriceId: lodgingPrice.id,
       vehicle: vehicleType.id,
-      vehicleDestination: vehicleDestination.id,
+      vehiclePickup,
+      vehicleDropoff,
       guide: guide.id as GuideOptionId,
       activityIds,
     });
@@ -162,7 +163,8 @@ export async function POST(request: Request) {
       accommodation: lodging.id,
       accommodationPriceId: lodgingPrice.id,
       vehicle: vehicleType.id,
-      vehicleDestination: vehicleDestination.id,
+      vehiclePickup,
+      vehicleDropoff,
       guide: guide.id,
       cities,
       activityIds,

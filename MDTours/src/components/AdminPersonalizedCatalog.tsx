@@ -3,10 +3,12 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { formatPrice } from "@/data/home";
+import { TRANSFER_SERVICES } from "@/lib/personalizedCatalog";
 import type {
   CatalogAccommodation,
   PersonalizedActivity,
   PersonalizedCatalog,
+  TransferServiceId,
 } from "@/lib/types";
 
 function newCatalogId(prefix: string) {
@@ -190,6 +192,7 @@ export default function AdminPersonalizedCatalog() {
       vehicleTypes: catalog.vehicleTypes,
       vehicleDestinations: catalog.vehicleDestinations,
       vehicleRates: catalog.vehicleRates,
+      vehicleTransferRates: catalog.vehicleTransferRates,
       guides: catalog.guides,
     });
   }
@@ -233,6 +236,42 @@ export default function AdminPersonalizedCatalog() {
     setCatalogValue({
       ...catalog,
       vehicleRates: [...others, { typeId, destinationId, pricePerDay }],
+    });
+  }
+
+  function transferRate(typeId: string, serviceId: TransferServiceId) {
+    return (
+      catalog?.vehicleTransferRates.find(
+        (item) => item.typeId === typeId && item.serviceId === serviceId
+      )?.amount ?? 0
+    );
+  }
+
+  function setTransferRate(typeId: string, serviceId: TransferServiceId, amount: number) {
+    if (!catalog) return;
+    const others = catalog.vehicleTransferRates.filter(
+      (item) => !(item.typeId === typeId && item.serviceId === serviceId)
+    );
+    setCatalogValue({
+      ...catalog,
+      vehicleTransferRates: [...others, { typeId, serviceId, amount }],
+    });
+  }
+
+  function setGuideBand(id: string, minPeople: number, amount: number) {
+    if (!catalog) return;
+    setCatalogValue({
+      ...catalog,
+      guides: catalog.guides.map((row) =>
+        row.id === id
+          ? {
+              ...row,
+              prices: row.prices.map((price) =>
+                price.minPeople === minPeople ? { ...price, amount } : price
+              ),
+            }
+          : row
+      ),
     });
   }
 
@@ -331,8 +370,8 @@ export default function AdminPersonalizedCatalog() {
         <div>
           <h3 className="font-semibold text-navy">Véhicules</h3>
           <p className="mt-1 text-sm text-gray-500">
-            Le visiteur choisit un type et une destination ; le tarif journalier
-            se calcule automatiquement.
+            Tarif par ville d’activité (pas par jour de séjour). Pick-up et
+            drop-off se facturent à part.
           </p>
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <div>
@@ -362,6 +401,9 @@ export default function AdminPersonalizedCatalog() {
                           ...catalog,
                           vehicleTypes: catalog.vehicleTypes.filter((row) => row.id !== item.id),
                           vehicleRates: catalog.vehicleRates.filter(
+                            (row) => row.typeId !== item.id
+                          ),
+                          vehicleTransferRates: catalog.vehicleTransferRates.filter(
                             (row) => row.typeId !== item.id
                           ),
                         })
@@ -486,43 +528,121 @@ export default function AdminPersonalizedCatalog() {
                   ))}
                 </tbody>
               </table>
-              <p className="mt-2 text-xs text-gray-500">Prix par jour, en FCFA.</p>
+              <p className="mt-2 text-xs text-gray-500">
+                Prix par ville d’activité, en FCFA (ex. Accra 80 000 + Ada 110 000).
+              </p>
             </div>
           ) : (
             <p className="mt-3 text-sm text-gray-500">
               Ajoutez au moins un type et une destination pour saisir les tarifs.
             </p>
           )}
+
+        {catalog.vehicleTypes.length > 0 ? (
+            <div className="mt-6">
+              <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">
+                Pick-up et drop-off
+              </p>
+              <p className="mt-1 text-sm text-gray-500">
+                Jour d’arrivée et jour de départ, aéroport ou gare.
+              </p>
+              <div className="mt-3 space-y-4">
+                {catalog.vehicleTypes.map((type) => (
+                  <div key={type.id} className="overflow-x-auto rounded-xl border border-gray-100 p-3">
+                    <p className="font-medium text-navy">{type.label}</p>
+                    <table className="mt-2 min-w-full text-left text-sm">
+                      <thead>
+                        <tr className="text-xs uppercase tracking-wide text-gray-400">
+                          <th className="py-1 pr-3 font-semibold" />
+                          <th className="px-2 py-1 font-semibold">Aéroport</th>
+                          <th className="px-2 py-1 font-semibold">Gare</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(["pickup", "dropoff"] as const).map((kind) => (
+                          <tr key={kind} className="border-t border-gray-100">
+                            <td className="py-2 pr-3 font-medium text-navy">
+                              {kind === "pickup" ? "Pick-up" : "Drop-off"}
+                            </td>
+                            {(["airport", "station"] as const).map((place) => {
+                              const service = TRANSFER_SERVICES.find(
+                                (item) => item.kind === kind && item.place === place
+                              );
+                              if (!service) return null;
+                              return (
+                                <td key={service.id} className="px-2 py-2">
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    value={transferRate(type.id, service.id)}
+                                    onChange={(e) =>
+                                      setTransferRate(
+                                        type.id,
+                                        service.id,
+                                        Number(e.target.value || 0)
+                                      )
+                                    }
+                                    className="w-28 rounded-lg border border-gray-200 px-2 py-1.5 text-sm outline-none focus:border-gold"
+                                  />
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </div>
 
         <div>
           <h3 className="font-semibold text-navy">Guide</h3>
           <p className="mt-1 text-sm text-gray-500">
-            Trois options proposées au visiteur. Indiquez le montant de la
-            prestation MD Tours (0 si aucun frais).
+            1 à 2 personnes : un tarif. 3 personnes et plus : un autre tarif.
           </p>
           <div className="mt-4 grid gap-3 lg:grid-cols-3">
             {catalog.guides.map((item) => (
-              <label key={item.id} className="rounded-2xl border border-gray-100 p-4 text-sm">
-                <span className="font-semibold text-navy">{item.label}</span>
-                <span className="mt-1 block text-xs text-gray-500">{item.description}</span>
-                <input
-                  type="number"
-                  min={0}
-                  value={item.amount}
-                  onChange={(e) =>
-                    setCatalogValue({
-                      ...catalog,
-                      guides: catalog.guides.map((row) =>
-                        row.id === item.id
-                          ? { ...row, amount: Number(e.target.value || 0) }
-                          : row
-                      ),
-                    })
-                  }
-                  className="mt-3 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-gold"
-                />
-              </label>
+              <div key={item.id} className="rounded-2xl border border-gray-100 p-4 text-sm">
+                <p className="font-semibold text-navy">{item.label}</p>
+                <p className="mt-1 text-xs text-gray-500">{item.description}</p>
+                {item.id === "none" ? (
+                  <p className="mt-3 text-xs text-gray-400">Aucun frais.</p>
+                ) : (
+                  <div className="mt-3 grid gap-2">
+                    <label className="text-xs font-medium text-navy">
+                      1 à 2 personnes
+                      <input
+                        type="number"
+                        min={0}
+                        value={
+                          item.prices.find((price) => price.minPeople === 1)?.amount ?? 0
+                        }
+                        onChange={(e) =>
+                          setGuideBand(item.id, 1, Number(e.target.value || 0))
+                        }
+                        className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-gold"
+                      />
+                    </label>
+                    <label className="text-xs font-medium text-navy">
+                      3 personnes et plus
+                      <input
+                        type="number"
+                        min={0}
+                        value={
+                          item.prices.find((price) => price.minPeople === 3)?.amount ?? 0
+                        }
+                        onChange={(e) =>
+                          setGuideBand(item.id, 3, Number(e.target.value || 0))
+                        }
+                        className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-gold"
+                      />
+                    </label>
+                  </div>
+                )}
+              </div>
             ))}
           </div>
         </div>

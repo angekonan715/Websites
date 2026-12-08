@@ -79,8 +79,8 @@ export default async function CustomTripDetailPage({
               <span className="text-base font-medium text-white/70">FCFA</span>
             </p>
             <dl className="mt-5 space-y-2 text-sm text-white/80">
-              {(item.quote?.breakdown ?? []).map((line) => (
-                <div key={line.label} className="flex justify-between gap-4">
+              {(item.quote?.breakdown ?? []).map((line, index) => (
+                <div key={line.id ?? `${line.label}-${index}`} className="flex justify-between gap-4">
                   <dt>{line.label}</dt>
                   <dd className="shrink-0">{formatPrice(line.amount)} FCFA</dd>
                 </div>

@@ -1,6 +1,7 @@
 import type {
   CatalogAccommodation,
   CatalogGuideOption,
+  CatalogGuidePrice,
   CatalogVehicleDestination,
   CatalogVehicleRate,
   CatalogVehicleType,
@@ -8,6 +9,8 @@ import type {
   GuideOptionId,
   PersonalizedCatalog,
   PersonalizedCity,
+  TransferPlace,
+  TransferServiceId,
 } from "./types";
 
 const LEGACY_LABELS: Record<string, string> = {
@@ -45,25 +48,50 @@ export const DEFAULT_VEHICLE_TYPES: CatalogVehicleType[] = [
   { id: "minibus", label: "Minibus" },
 ];
 
+export const DEFAULT_GUIDE_PRICES: CatalogGuidePrice[] = [
+  { minPeople: 1, maxPeople: 2, amount: 0 },
+  { minPeople: 3, maxPeople: 20, amount: 0 },
+];
+
 export const DEFAULT_GUIDES: CatalogGuideOption[] = [
   {
     id: "none",
     label: "Sans guide",
     description: "Vous organisez les visites sur place.",
     amount: 0,
+    prices: DEFAULT_GUIDE_PRICES.map((item) => ({ ...item })),
   },
   {
     id: "planning",
     label: "Planification et suivi",
     description: "MD Tours prépare le programme et vous suit à distance.",
     amount: 0,
+    prices: DEFAULT_GUIDE_PRICES.map((item) => ({ ...item })),
   },
   {
     id: "with_guide",
     label: "Avec guide",
     description: "Un guide vous accompagne pendant le séjour.",
     amount: 0,
+    prices: DEFAULT_GUIDE_PRICES.map((item) => ({ ...item })),
   },
+];
+
+export const TRANSFER_PLACE_LABELS: Record<TransferPlace, string> = {
+  airport: "aéroport",
+  station: "gare",
+};
+
+export const TRANSFER_SERVICES: {
+  id: TransferServiceId;
+  place: TransferPlace;
+  kind: "pickup" | "dropoff";
+  label: string;
+}[] = [
+  { id: "airport_pickup", place: "airport", kind: "pickup", label: "Pick-up aéroport" },
+  { id: "station_pickup", place: "station", kind: "pickup", label: "Pick-up gare" },
+  { id: "airport_dropoff", place: "airport", kind: "dropoff", label: "Drop-off aéroport" },
+  { id: "station_dropoff", place: "station", kind: "dropoff", label: "Drop-off gare" },
 ];
 
 const GUIDE_IDS: GuideOptionId[] = ["none", "planning", "with_guide"];
@@ -107,7 +135,11 @@ export function emptyPersonalizedCatalog(): PersonalizedCatalog {
     vehicleTypes: DEFAULT_VEHICLE_TYPES.map((item) => ({ ...item })),
     vehicleDestinations: [],
     vehicleRates: [],
-    guides: DEFAULT_GUIDES.map((item) => ({ ...item })),
+    vehicleTransferRates: [],
+    guides: DEFAULT_GUIDES.map((item) => ({
+      ...item,
+      prices: item.prices.map((price) => ({ ...price })),
+    })),
     cities: [],
   };
 }
@@ -184,14 +216,51 @@ export function normalizePersonalizedCatalog(raw: unknown): PersonalizedCatalog 
     }))
     .filter((item) => item.typeId && item.destinationId);
 
+  const vehicleTransferRates = asArray(source.vehicleTransferRates)
+    .map((item) => {
+      const row = asRecord(item);
+      return {
+        typeId: text(row.typeId),
+        serviceId: text(row.serviceId) as TransferServiceId,
+        amount: money(row.amount),
+      };
+    })
+    .filter(
+      (item) =>
+        item.typeId &&
+        TRANSFER_SERVICES.some((service) => service.id === item.serviceId)
+    );
+
   const rawGuides = asArray(source.guides).map(asRecord);
   const guides = DEFAULT_GUIDES.map((defaults) => {
     const current = rawGuides.find((item) => item.id === defaults.id);
+    const legacyAmount = money(current?.amount ?? defaults.amount);
+    const rawPrices = asArray(current?.prices);
+    const prices =
+      rawPrices.length > 0
+        ? DEFAULT_GUIDE_PRICES.map((band) => {
+            const match = rawPrices
+              .map(asRecord)
+              .find(
+                (item) =>
+                  money(item.minPeople) === band.minPeople &&
+                  money(item.maxPeople) === band.maxPeople
+              );
+            return {
+              ...band,
+              amount: money(match?.amount ?? (band.minPeople === 1 ? legacyAmount : 0)),
+            };
+          })
+        : [
+            { minPeople: 1, maxPeople: 2, amount: legacyAmount },
+            { minPeople: 3, maxPeople: 20, amount: 0 },
+          ];
     return {
       ...defaults,
       label: text(current?.label, defaults.label),
       description: text(current?.description, defaults.description),
-      amount: money(current?.amount ?? defaults.amount),
+      amount: legacyAmount,
+      prices,
     };
   });
 
@@ -202,6 +271,7 @@ export function normalizePersonalizedCatalog(raw: unknown): PersonalizedCatalog 
     vehicleTypes,
     vehicleDestinations,
     vehicleRates,
+    vehicleTransferRates,
     guides,
     cities,
   };
@@ -219,8 +289,42 @@ export function findVehicleRate(
   );
 }
 
+export function findTransferRate(
+  catalog: PersonalizedCatalog,
+  typeId: string,
+  serviceId: TransferServiceId
+) {
+  return (
+    catalog.vehicleTransferRates.find(
+      (item) => item.typeId === typeId && item.serviceId === serviceId
+    )?.amount ?? 0
+  );
+}
+
+export function transferServiceId(
+  kind: "pickup" | "dropoff",
+  place: TransferPlace
+): TransferServiceId {
+  return `${place}_${kind}`;
+}
+
+export function isTransferPlace(value: string | undefined): value is TransferPlace {
+  return value === "airport" || value === "station";
+}
+
 export function isGuideOptionId(value: string | undefined): value is GuideOptionId {
   return !!value && GUIDE_IDS.includes(value as GuideOptionId);
+}
+
+export function guideAmountForTravelers(
+  guide: CatalogGuideOption | undefined,
+  travelers: number
+) {
+  if (!guide || guide.id === "none" || travelers < 1) return 0;
+  const band = (guide.prices ?? []).find(
+    (item) => travelers >= item.minPeople && travelers <= item.maxPeople
+  );
+  return band?.amount ?? money(guide.amount);
 }
 
 export function tripChoiceSummary(item: CustomTripRequest) {
@@ -228,7 +332,14 @@ export function tripChoiceSummary(item: CustomTripRequest) {
   if (sel) {
     return [
       [sel.accommodationLabel, sel.accommodationPriceLabel].filter(Boolean).join(" · "),
-      [sel.vehicleTypeLabel, sel.vehicleDestinationLabel].filter(Boolean).join(" · "),
+      [
+        sel.vehicleTypeLabel,
+        sel.vehiclePickupLabel,
+        sel.vehicleDropoffLabel,
+        sel.vehicleDestinationLabel,
+      ]
+        .filter(Boolean)
+        .join(" · "),
       sel.guideLabel,
     ]
       .filter(Boolean)

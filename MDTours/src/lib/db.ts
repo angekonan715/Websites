@@ -495,6 +495,8 @@ function mapCustomTrip(row: CustomTripRow): CustomTripRequest {
     accommodationPriceId: selections?.accommodationPriceId,
     vehicle: row.vehicle ?? selections?.vehicleTypeId ?? undefined,
     vehicleDestination: selections?.vehicleDestinationId,
+    vehiclePickup: selections?.vehiclePickup || undefined,
+    vehicleDropoff: selections?.vehicleDropoff || undefined,
     guide: selections?.guideId,
     cities: asJson<string[]>(row.cities),
     activityIds: asJson<string[]>(row.activity_ids),

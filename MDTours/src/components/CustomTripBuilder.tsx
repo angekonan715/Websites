@@ -20,14 +20,15 @@ import {
 import { useAuth } from "@/components/AuthProvider";
 import PhoneInput, { isValidInternationalPhone } from "@/components/PhoneInput";
 import { formatPrice } from "@/data/home";
-import { findVehicleRate } from "@/lib/personalizedCatalog";
+import { guideAmountForTravelers } from "@/lib/personalizedCatalog";
 import {
   activityPrice,
   buildPersonalizedQuote,
   nightsBetween,
+  stayDays,
   travelerCount,
 } from "@/lib/personalizedQuote";
-import type { GuideOptionId, PersonalizedCatalog } from "@/lib/types";
+import type { GuideOptionId, PersonalizedCatalog, TransferPlace } from "@/lib/types";
 
 const lodgingIcons = {
   studio: Home,
@@ -95,7 +96,8 @@ export default function CustomTripBuilder() {
   const [accommodation, setAccommodation] = useState("");
   const [accommodationPriceId, setAccommodationPriceId] = useState("");
   const [vehicle, setVehicle] = useState("");
-  const [vehicleDestination, setVehicleDestination] = useState("");
+  const [vehiclePickup, setVehiclePickup] = useState<TransferPlace | "">("");
+  const [vehicleDropoff, setVehicleDropoff] = useState<TransferPlace | "">("");
   const [guide, setGuide] = useState<GuideOptionId | "">("");
   const [cities, setCities] = useState<string[]>([]);
   const [activityIds, setActivityIds] = useState<string[]>([]);
@@ -123,6 +125,7 @@ export default function CustomTripBuilder() {
     if (!catalog) {
       return {
         nights: 0,
+        days: 0,
         vehicleDays: 0,
         travelers: 0,
         accommodation: 0,
@@ -142,7 +145,8 @@ export default function CustomTripBuilder() {
       accommodation,
       accommodationPriceId,
       vehicle,
-      vehicleDestination,
+      vehiclePickup,
+      vehicleDropoff,
       guide,
       activityIds,
     });
@@ -156,7 +160,8 @@ export default function CustomTripBuilder() {
     accommodation,
     accommodationPriceId,
     vehicle,
-    vehicleDestination,
+    vehiclePickup,
+    vehicleDropoff,
     guide,
     activityIds,
   ]);
@@ -200,12 +205,13 @@ export default function CustomTripBuilder() {
       !accommodation ||
       !accommodationPriceId ||
       !vehicle ||
-      !vehicleDestination ||
+      !vehiclePickup ||
+      !vehicleDropoff ||
       !guide ||
       cities.length === 0
     ) {
       setError(
-        "Complétez les dates, l’hébergement, le véhicule, le guide et au moins une ville."
+        "Complétez les dates, l’hébergement, le véhicule, le pick-up, le drop-off, le guide et au moins une ville."
       );
       return;
     }
@@ -234,7 +240,8 @@ export default function CustomTripBuilder() {
           accommodation,
           accommodationPriceId,
           vehicle,
-          vehicleDestination,
+          vehiclePickup,
+          vehicleDropoff,
           guide,
           cities,
           activityIds,
@@ -263,10 +270,7 @@ export default function CustomTripBuilder() {
   }
 
   const selectedCities = catalog?.cities.filter((city) => cities.includes(city.id)) ?? [];
-  const selectedVehicleRate =
-    catalog && vehicle && vehicleDestination
-      ? findVehicleRate(catalog, vehicle, vehicleDestination)
-      : 0;
+  const days = stayDays(nights, Boolean(departureDate && returnDate));
 
   return (
     <form
@@ -335,10 +339,9 @@ export default function CustomTripBuilder() {
               />
             </label>
           </div>
-          {nights > 0 && (
+          {days > 0 && (
             <p className="mt-3 text-sm text-gray-500">
-              {nights} nuit{nights > 1 ? "s" : ""} · {quote.vehicleDays} jour
-              {quote.vehicleDays > 1 ? "s" : ""} de véhicule
+              {`${days} jour${days > 1 ? "s" : ""} · ${nights} nuit${nights > 1 ? "s" : ""} d’hébergement. Jour 1 : arrivée · jour ${days} : départ.`}
             </p>
           )}
         </section>
@@ -347,7 +350,7 @@ export default function CustomTripBuilder() {
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-gold">3</p>
           <h2 className="mt-2 text-xl font-bold text-navy">Hébergement</h2>
           <p className="mt-1 text-sm text-gray-500">
-            Studio, 2 pièces ou 3 pièces, puis le tarif correspondant.
+            Studio, 2 pièces ou 3 pièces. Le tarif s’applique aux nuits : 4 jours = 3 nuits.
           </p>
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
             {(catalog?.accommodations ?? []).map((option) => {
@@ -409,9 +412,9 @@ export default function CustomTripBuilder() {
             Véhicule
           </h2>
           <p className="mt-1 text-sm text-gray-500">
-            Type de véhicule et destination : le tarif s’affiche tout de suite.
+            Le véhicule sur place est facturé par ville d’activité (Accra + Ada = tarif Accra + tarif Ada), pas sur tout le séjour. Le pick-up et le drop-off s’ajoutent à part.
           </p>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <div className="mt-5 grid gap-4 sm:grid-cols-3">
             <label className="text-sm font-medium text-navy">
               Type de véhicule
               <select
@@ -428,30 +431,30 @@ export default function CustomTripBuilder() {
               </select>
             </label>
             <label className="text-sm font-medium text-navy">
-              Destination
+              Pick-up
               <select
-                value={vehicleDestination}
-                onChange={(e) => setVehicleDestination(e.target.value)}
+                value={vehiclePickup}
+                onChange={(e) => setVehiclePickup(e.target.value as TransferPlace | "")}
                 className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-gold"
               >
                 <option value="">Choisir</option>
-                {(catalog?.vehicleDestinations ?? []).map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.label}
-                  </option>
-                ))}
+                <option value="airport">Aéroport</option>
+                <option value="station">Gare</option>
+              </select>
+            </label>
+            <label className="text-sm font-medium text-navy">
+              Drop-off
+              <select
+                value={vehicleDropoff}
+                onChange={(e) => setVehicleDropoff(e.target.value as TransferPlace | "")}
+                className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-gold"
+              >
+                <option value="">Choisir</option>
+                <option value="airport">Aéroport</option>
+                <option value="station">Gare</option>
               </select>
             </label>
           </div>
-          {vehicle && vehicleDestination ? (
-            <p className="mt-3 text-sm font-semibold text-navy">
-              {formatPrice(selectedVehicleRate)} FCFA / jour
-            </p>
-          ) : (
-            <p className="mt-3 text-sm text-gray-500">
-              Le prix apparaît dès que les deux choix sont faits.
-            </p>
-          )}
         </section>
 
         <section className="rounded-2xl border border-gray-100 p-4 shadow-card sm:rounded-3xl sm:p-6">
@@ -479,10 +482,15 @@ export default function CustomTripBuilder() {
                     {option.description}
                   </p>
                   <p className="mt-3 text-sm font-semibold text-navy">
-                    {option.amount > 0
-                      ? `${formatPrice(option.amount)} FCFA`
-                      : "Inclus / aucun frais"}
+                    {option.id === "none"
+                      ? "Inclus / aucun frais"
+                      : `${formatPrice(guideAmountForTravelers(option, travelers))} FCFA`}
                   </p>
+                  {option.id !== "none" ? (
+                    <p className="mt-1 text-xs text-gray-400">
+                      {travelers <= 2 ? "Tarif 1 à 2 personnes" : "Tarif 3 personnes et plus"}
+                    </p>
+                  ) : null}
                 </button>
               );
             })}
@@ -496,8 +504,8 @@ export default function CustomTripBuilder() {
             Villes et activités
           </h2>
           <p className="mt-1 text-sm text-gray-500">
-            Choisissez une ou plusieurs villes, puis les activités à y faire. Chaque
-            activité a un tarif adulte / -12 ans / -16 ans.
+            Choisissez une ou plusieurs villes, puis les activités. Le véhicule est
+            facturé une fois par ville où une activité est choisie.
           </p>
           <div className="mt-5 flex flex-wrap gap-2">
             {(catalog?.cities ?? []).map((city) => {
@@ -659,11 +667,18 @@ export default function CustomTripBuilder() {
               <dd>{travelers}</dd>
             </div>
             <div className="flex justify-between gap-4 text-white/80">
+              <dt>Jours</dt>
+              <dd>{days}</dd>
+            </div>
+            <div className="flex justify-between gap-4 text-white/80">
               <dt>Nuits</dt>
               <dd>{nights}</dd>
             </div>
-            {quote.breakdown.map((line) => (
-              <div key={line.label} className="flex justify-between gap-4 text-white/80">
+            {quote.breakdown.map((line, index) => (
+              <div
+                key={line.id ?? `${line.label}-${index}`}
+                className="flex justify-between gap-4 text-white/80"
+              >
                 <dt className="pr-2">{line.label}</dt>
                 <dd className="shrink-0">{formatPrice(line.amount)}</dd>
               </div>

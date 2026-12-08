@@ -254,8 +254,15 @@ export type CustomTripStatus = "pending" | "proposal_sent" | "closed";
 export type AccommodationType = string;
 export type VehicleType = string;
 export type GuideOptionId = "none" | "planning" | "with_guide";
+export type TransferPlace = "airport" | "station";
+export type TransferServiceId =
+  | "airport_pickup"
+  | "station_pickup"
+  | "airport_dropoff"
+  | "station_dropoff";
 
 export interface QuoteLine {
+  id?: string;
   label: string;
   amount: number;
 }
@@ -267,14 +274,19 @@ export interface QuoteSelections {
   accommodationPriceLabel: string;
   vehicleTypeId: string;
   vehicleTypeLabel: string;
-  vehicleDestinationId: string;
-  vehicleDestinationLabel: string;
+  vehiclePickup?: TransferPlace | "";
+  vehiclePickupLabel?: string;
+  vehicleDropoff?: TransferPlace | "";
+  vehicleDropoffLabel?: string;
+  vehicleDestinationId?: string;
+  vehicleDestinationLabel?: string;
   guideId: GuideOptionId;
   guideLabel: string;
 }
 
 export interface PersonalizedQuote {
   nights: number;
+  days: number;
   vehicleDays: number;
   travelers: number;
   accommodation: number;
@@ -315,11 +327,24 @@ export interface CatalogVehicleRate {
   pricePerDay: number;
 }
 
+export interface CatalogTransferRate {
+  typeId: string;
+  serviceId: TransferServiceId;
+  amount: number;
+}
+
+export interface CatalogGuidePrice {
+  minPeople: number;
+  maxPeople: number;
+  amount: number;
+}
+
 export interface CatalogGuideOption {
   id: GuideOptionId;
   label: string;
   description: string;
   amount: number;
+  prices: CatalogGuidePrice[];
 }
 
 export interface PersonalizedActivity {
@@ -344,6 +369,7 @@ export interface PersonalizedCatalog {
   vehicleTypes: CatalogVehicleType[];
   vehicleDestinations: CatalogVehicleDestination[];
   vehicleRates: CatalogVehicleRate[];
+  vehicleTransferRates: CatalogTransferRate[];
   guides: CatalogGuideOption[];
   cities: PersonalizedCity[];
 }
@@ -368,6 +394,8 @@ export interface CustomTripRequest {
   accommodationPriceId?: string;
   vehicle?: VehicleType;
   vehicleDestination?: string;
+  vehiclePickup?: TransferPlace;
+  vehicleDropoff?: TransferPlace;
   guide?: GuideOptionId;
   cities?: string[];
   activityIds?: string[];
