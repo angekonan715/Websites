@@ -209,7 +209,9 @@ function QuotePanel({
             <span className="text-base font-medium text-white/70">FCFA</span>
           </p>
           <p className="mt-1 text-xs text-white/60">
-            {note || "Le devis se met à jour à chaque choix."}
+            {note && !/simulation|à remplacer|a remplacer/i.test(note)
+              ? note
+              : "Le devis se met à jour à chaque choix."}
           </p>
           <div className="mt-6">
             <QuoteBreakdown
@@ -331,10 +333,16 @@ function Stepper({
   );
 }
 
-export default function CustomTripBuilder() {
+export default function CustomTripBuilder({
+  initialCatalog = null,
+}: {
+  initialCatalog?: PersonalizedCatalog | null;
+}) {
   const router = useRouter();
   const { user, loading } = useAuth();
-  const [catalog, setCatalog] = useState<PersonalizedCatalog | null>(null);
+  const [catalog, setCatalog] = useState<PersonalizedCatalog | null>(
+    initialCatalog
+  );
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [adults, setAdults] = useState(2);
@@ -365,12 +373,19 @@ export default function CustomTripBuilder() {
   }, [user]);
 
   useEffect(() => {
-    fetch("/api/personalized-catalog")
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 12_000);
+    fetch("/api/personalized-catalog", { signal: controller.signal })
       .then((response) => response.json())
       .then((data: { catalog?: PersonalizedCatalog }) => {
-        setCatalog(data.catalog ?? null);
+        if (data.catalog) setCatalog(data.catalog);
       })
-      .catch(() => setCatalog(null));
+      .catch(() => undefined)
+      .finally(() => window.clearTimeout(timer));
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
   }, []);
 
   const travelers = travelerCount({ adults, childrenUnder12, childrenUnder16 });
@@ -462,10 +477,11 @@ export default function CustomTripBuilder() {
       !vehiclePickup ||
       !vehicleDropoff ||
       !guide ||
-      cities.length === 0
+      cities.length === 0 ||
+      activityIds.length === 0
     ) {
       setError(
-        "Complétez les dates, l’hébergement, le véhicule, le pick-up, le drop-off, le guide et au moins une ville."
+        "Complétez les dates, l’hébergement, le véhicule, le pick-up, le drop-off, le guide, une ville et au moins une activité."
       );
       return;
     }
@@ -600,6 +616,13 @@ export default function CustomTripBuilder() {
             l’agrandir. Le tarif s’applique aux nuits : 4 jours = 3 nuits.
           </p>
           <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {(catalog?.accommodations ?? []).length === 0 ? (
+              <p className="text-sm text-gray-500 sm:col-span-2 lg:col-span-3">
+                {catalog
+                  ? "Aucun hébergement n’est publié pour le moment."
+                  : "Chargement des hébergements…"}
+              </p>
+            ) : null}
             {(catalog?.accommodations ?? []).map((option) => {
               const Icon =
                 lodgingIcons[option.id as keyof typeof lodgingIcons] ?? Home;
@@ -615,7 +638,7 @@ export default function CustomTripBuilder() {
                     type="button"
                     onClick={() => {
                       setAccommodation(option.id);
-                      setAccommodationPriceId(option.prices[0]?.id ?? "");
+                      setAccommodationPriceId(option.prices?.[0]?.id ?? "");
                     }}
                     className="w-full text-left"
                   >
@@ -638,9 +661,9 @@ export default function CustomTripBuilder() {
                       {option.description}
                     </p>
                   </button>
-                  {option.prices.length > 0 ? (
+                  {(option.prices ?? []).length > 0 ? (
                     <div className="mt-3 space-y-2">
-                      {option.prices.map((price) => {
+                      {(option.prices ?? []).map((price) => {
                         const chosen = selected && accommodationPriceId === price.id;
                         return (
                           <button
@@ -770,7 +793,7 @@ export default function CustomTripBuilder() {
           </p>
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
             {(catalog?.guides ?? []).map((option) => {
-              const Icon = guideIcons[option.id];
+              const Icon = guideIcons[option.id as keyof typeof guideIcons] ?? UserCheck;
               const selected = guide === option.id;
               return (
                 <button
@@ -789,7 +812,9 @@ export default function CustomTripBuilder() {
                   <p className="mt-3 text-sm font-semibold text-navy">
                     {option.id === "none"
                       ? "Inclus / aucun frais"
-                      : `${formatPrice(guideAmountForTravelers(option, travelers))} FCFA`}
+                      : guideAmountForTravelers(option, travelers) > 0
+                        ? `${formatPrice(guideAmountForTravelers(option, travelers))} FCFA`
+                        : "Tarif à confirmer"}
                   </p>
                   {option.id !== "none" ? (
                     <p className="mt-1 text-xs text-gray-400">

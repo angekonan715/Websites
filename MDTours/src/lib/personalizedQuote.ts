@@ -127,11 +127,13 @@ export function buildPersonalizedQuote(
       vehicleTotal += amount;
       selections.vehiclePickup = pickup;
       selections.vehiclePickupLabel = `Pick-up ${TRANSFER_PLACE_LABELS[pickup]}`;
-      breakdown.push({
-        id: `pickup-${vehicleType.id}-${pickup}`,
-        label: `${vehicleType.label} · ${selections.vehiclePickupLabel}`,
-        amount,
-      });
+      if (amount > 0) {
+        breakdown.push({
+          id: `pickup-${vehicleType.id}-${pickup}`,
+          label: `${vehicleType.label} · ${selections.vehiclePickupLabel}`,
+          amount,
+        });
+      }
     }
     if (dropoff) {
       const amount = findTransferRate(
@@ -142,11 +144,13 @@ export function buildPersonalizedQuote(
       vehicleTotal += amount;
       selections.vehicleDropoff = dropoff;
       selections.vehicleDropoffLabel = `Drop-off ${TRANSFER_PLACE_LABELS[dropoff]}`;
-      breakdown.push({
-        id: `dropoff-${vehicleType.id}-${dropoff}`,
-        label: `${vehicleType.label} · ${selections.vehicleDropoffLabel}`,
-        amount,
-      });
+      if (amount > 0) {
+        breakdown.push({
+          id: `dropoff-${vehicleType.id}-${dropoff}`,
+          label: `${vehicleType.label} · ${selections.vehicleDropoffLabel}`,
+          amount,
+        });
+      }
     }
 
     const selected = new Set(input.activityIds);
@@ -164,11 +168,13 @@ export function buildPersonalizedQuote(
       vehicleTotal += amount;
       vehicleDays += 1;
       cityNames.push(city.name);
-      breakdown.push({
-        id: `vehicle-${vehicleType.id}-${city.id}`,
-        label: `${vehicleType.label} · ${city.name}`,
-        amount,
-      });
+      if (amount > 0) {
+        breakdown.push({
+          id: `vehicle-${vehicleType.id}-${city.id}`,
+          label: `${vehicleType.label} · ${city.name}`,
+          amount,
+        });
+      }
     }
     if (cityNames.length) {
       selections.vehicleDestinationLabel = cityNames.join(", ");
@@ -196,14 +202,13 @@ export function buildPersonalizedQuote(
     : undefined;
   if (guide) {
     guideTotal = guideAmountForTravelers(guide, travelers);
-    if (guideTotal > 0 || guide.id !== "none") {
+    if (guide.id !== "none" && guideTotal > 0) {
       const band = (guide.prices ?? []).find(
         (item) => travelers >= item.minPeople && travelers <= item.maxPeople
       );
-      const peopleNote =
-        guide.id !== "none" && band
-          ? ` · ${band.minPeople === 1 ? "1 à 2 pers." : `${band.minPeople} pers. et plus`}`
-          : "";
+      const peopleNote = band
+        ? ` · ${band.minPeople === 1 ? "1 à 2 pers." : `${band.minPeople} pers. et plus`}`
+        : "";
       breakdown.push({
         id: `guide-${guide.id}`,
         label: `${guide.label}${peopleNote}`,

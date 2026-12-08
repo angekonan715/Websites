@@ -40,15 +40,9 @@ export function usePageLocale() {
   useEffect(() => {
     const update = () => {
       const next = readPageLocale();
-      setLocale(next);
-      document.documentElement.lang = next.slice(0, 2);
+      setLocale((current) => (current === next ? current : next));
     };
     update();
-    const observer = new MutationObserver(update);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["lang", "class"],
-    });
     const onCombo = () => update();
     let comboBound: HTMLSelectElement | null = null;
     const bindCombo = () => {
@@ -57,14 +51,11 @@ export function usePageLocale() {
       comboBound?.removeEventListener("change", onCombo);
       combo.addEventListener("change", onCombo);
       comboBound = combo;
+      update();
     };
     bindCombo();
-    const timer = window.setInterval(() => {
-      bindCombo();
-      update();
-    }, 2000);
+    const timer = window.setInterval(bindCombo, 2000);
     return () => {
-      observer.disconnect();
       comboBound?.removeEventListener("change", onCombo);
       window.clearInterval(timer);
     };

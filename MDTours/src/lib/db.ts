@@ -140,6 +140,7 @@ async function createQuery(): Promise<QueryFn> {
   const pool = new Pool({
     connectionString: url,
     max: 10,
+    connectionTimeoutMillis: isLocalUrl(url) ? 4000 : 10_000,
     ssl: isLocalUrl(url) ? false : { rejectUnauthorized: false },
   });
   return async (text, params = []) => {

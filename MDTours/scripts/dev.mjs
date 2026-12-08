@@ -80,8 +80,21 @@ if (process.env.SKIP_LIVE_SYNC !== "1") {
       [path.join("scripts", "sync-from-live.mjs"), "--optional"],
       { cwd: ROOT, stdio: "inherit", env: process.env }
     );
-    sync.on("close", () => resolve());
-    sync.on("error", () => resolve());
+    const timer = setTimeout(() => {
+      console.warn(
+        "Live sync is taking too long. Starting the local site with the files already here."
+      );
+      sync.kill("SIGTERM");
+      resolve();
+    }, 25_000);
+    sync.on("close", () => {
+      clearTimeout(timer);
+      resolve();
+    });
+    sync.on("error", () => {
+      clearTimeout(timer);
+      resolve();
+    });
   });
 }
 

@@ -113,6 +113,57 @@ function money(value: unknown) {
   return Number.isFinite(amount) && amount >= 0 ? amount : 0;
 }
 
+function catalogNote(value: string) {
+  const note = value.trim();
+  if (!note) return "";
+  if (/simulation|à remplacer|a remplacer/i.test(note)) return "";
+  return note;
+}
+
+function uniquifyLabels<T extends { label: string }>(items: T[]): T[] {
+  const totals = new Map<string, number>();
+  for (const item of items) {
+    const key = item.label.trim().toLowerCase();
+    totals.set(key, (totals.get(key) ?? 0) + 1);
+  }
+  const seen = new Map<string, number>();
+  return items.map((item) => {
+    const key = item.label.trim().toLowerCase();
+    if ((totals.get(key) ?? 0) < 2) return item;
+    const index = seen.get(key) ?? 0;
+    seen.set(key, index + 1);
+    if (index === 0) return item;
+    const base = item.label.trim();
+    if (index === 1) {
+      return { ...item, label: base.endsWith("+") ? `${base} (2)` : `${base} +` };
+    }
+    return { ...item, label: `${base} (${index + 1})` };
+  });
+}
+
+function uniquifyActivityNames<T extends { name: string; description: string }>(
+  items: T[]
+): T[] {
+  const totals = new Map<string, number>();
+  for (const item of items) {
+    const key = item.name.trim().toLowerCase();
+    totals.set(key, (totals.get(key) ?? 0) + 1);
+  }
+  const seen = new Map<string, number>();
+  return items.map((item) => {
+    const key = item.name.trim().toLowerCase();
+    if ((totals.get(key) ?? 0) < 2) return item;
+    const extra = item.description.split(/[,.(]/)[0]?.trim();
+    const index = seen.get(key) ?? 0;
+    seen.set(key, index + 1);
+    if (extra && extra.toLowerCase() !== key) {
+      return { ...item, name: `${item.name.trim()} · ${extra}` };
+    }
+    if (index === 0) return item;
+    return { ...item, name: `${item.name.trim()} (${index + 1})` };
+  });
+}
+
 function destinationsFromCities(cities: PersonalizedCity[]): CatalogVehicleDestination[] {
   return cities.map((city) => ({ id: city.id, label: city.name }));
 }
@@ -149,17 +200,19 @@ export function normalizePersonalizedCatalog(raw: unknown): PersonalizedCatalog 
   const cities = asArray<PersonalizedCity>(source.cities).map((city) => ({
     id: text(city?.id),
     name: text(city?.name),
-    activities: asArray(city?.activities).map((activity) => {
-      const row = asRecord(activity);
-      return {
-        id: text(row.id),
-        name: text(row.name),
-        description: text(row.description),
-        adult: money(row.adult),
-        childUnder12: money(row.childUnder12),
-        childUnder16: money(row.childUnder16),
-      };
-    }),
+    activities: uniquifyActivityNames(
+      asArray(city?.activities).map((activity) => {
+        const row = asRecord(activity);
+        return {
+          id: text(row.id),
+          name: text(row.name),
+          description: text(row.description),
+          adult: money(row.adult),
+          childUnder12: money(row.childUnder12),
+          childUnder16: money(row.childUnder16),
+        };
+      })
+    ),
   }));
 
   const rawLodging = asArray(source.accommodations);
@@ -173,15 +226,17 @@ export function normalizePersonalizedCatalog(raw: unknown): PersonalizedCatalog 
               label: text(row.label, "Hébergement"),
               description: text(row.description),
               image: text(row.image) || undefined,
-              prices: asArray(row.prices).map((price) => {
-                const priceRow = asRecord(price);
-                return {
-                  id: text(priceRow.id) || `p-${Math.random().toString(36).slice(2, 8)}`,
-                  label: text(priceRow.label, "Tarif"),
-                  amount: money(priceRow.amount),
-                  image: text(priceRow.image) || undefined,
-                };
-              }),
+              prices: uniquifyLabels(
+                asArray(row.prices).map((price) => {
+                  const priceRow = asRecord(price);
+                  return {
+                    id: text(priceRow.id) || `p-${Math.random().toString(36).slice(2, 8)}`,
+                    label: text(priceRow.label, "Tarif"),
+                    amount: money(priceRow.amount),
+                    image: text(priceRow.image) || undefined,
+                  };
+                })
+              ),
             };
           })
           .filter((item) => item.id && item.label)
@@ -258,18 +313,19 @@ export function normalizePersonalizedCatalog(raw: unknown): PersonalizedCatalog 
             { minPeople: 1, maxPeople: 2, amount: legacyAmount },
             { minPeople: 3, maxPeople: 20, amount: 0 },
           ];
+    const isFree = defaults.id === "none";
     return {
       ...defaults,
       label: text(current?.label, defaults.label),
       description: text(current?.description, defaults.description),
-      amount: legacyAmount,
-      prices,
+      amount: isFree ? 0 : legacyAmount,
+      prices: isFree ? prices.map((price) => ({ ...price, amount: 0 })) : prices,
     };
   });
 
   return {
     currency: text(source.currency, "FCFA") || "FCFA",
-    note: text(source.note),
+    note: catalogNote(text(source.note)),
     accommodations,
     vehicleTypes,
     vehicleDestinations,
@@ -324,10 +380,13 @@ export function guideAmountForTravelers(
   travelers: number
 ) {
   if (!guide || guide.id === "none" || travelers < 1) return 0;
-  const band = (guide.prices ?? []).find(
+  const prices = guide.prices ?? [];
+  const band = prices.find(
     (item) => travelers >= item.minPeople && travelers <= item.maxPeople
   );
-  return band?.amount ?? money(guide.amount);
+  if (band && band.amount > 0) return band.amount;
+  const firstBand = prices.find((item) => item.minPeople === 1);
+  return money(firstBand?.amount ?? guide.amount);
 }
 
 export function tripChoiceSummary(item: CustomTripRequest) {

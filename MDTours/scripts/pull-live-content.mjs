@@ -39,7 +39,9 @@ function persistDestination(destination) {
 }
 
 async function fetchJson(pathname) {
-  const response = await fetch(`${SITE}${pathname}`);
+  const response = await fetch(`${SITE}${pathname}`, {
+    signal: AbortSignal.timeout(15_000),
+  });
   if (!response.ok) {
     throw new Error(`${pathname} → ${response.status}`);
   }
@@ -82,21 +84,28 @@ async function saveJson(filename, value) {
 }
 
 async function download(urlPath) {
-  const dest = localPathFor(urlPath);
-  await mkdir(path.dirname(dest), { recursive: true });
-  const response = await fetch(`${SITE}${urlPath}`);
-  if (!response.ok) {
-    console.log(`skip ${urlPath} (${response.status})`);
-    return;
+  try {
+    const dest = localPathFor(urlPath);
+    await mkdir(path.dirname(dest), { recursive: true });
+    const response = await fetch(`${SITE}${urlPath}`, {
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (!response.ok) {
+      console.log(`skip ${urlPath} (${response.status})`);
+      return;
+    }
+    const buffer = Buffer.from(await response.arrayBuffer());
+    await writeFile(dest, buffer);
+    const seedDest = seedPathFor(urlPath);
+    if (seedDest) {
+      await mkdir(path.dirname(seedDest), { recursive: true });
+      await writeFile(seedDest, buffer);
+    }
+    console.log(`downloaded ${urlPath} (${buffer.length} bytes)`);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    console.log(`skip ${urlPath} (${detail})`);
   }
-  const buffer = Buffer.from(await response.arrayBuffer());
-  await writeFile(dest, buffer);
-  const seedDest = seedPathFor(urlPath);
-  if (seedDest) {
-    await mkdir(path.dirname(seedDest), { recursive: true });
-    await writeFile(seedDest, buffer);
-  }
-  console.log(`downloaded ${urlPath} (${buffer.length} bytes)`);
 }
 
 const payloads = {};
@@ -176,6 +185,7 @@ if (databaseUrl) {
 
   const pool = new pg.Pool({
     connectionString: databaseUrl,
+    connectionTimeoutMillis: 4000,
     ssl: /localhost|127\.0\.0\.1/.test(databaseUrl)
       ? false
       : { rejectUnauthorized: false },

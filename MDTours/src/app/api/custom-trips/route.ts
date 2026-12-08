@@ -117,9 +117,9 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
-    if (cities.length === 0) {
+    if (cities.length === 0 || activityIds.length === 0) {
       return NextResponse.json(
-        { error: "Choisissez au moins une ville." },
+        { error: "Choisissez au moins une ville et une activité." },
         { status: 400 }
       );
     }
