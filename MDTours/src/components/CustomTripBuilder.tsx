@@ -28,8 +28,11 @@ import DateField from "@/components/DateField";
 import { formatPrice } from "@/data/home";
 import { formatLongDate, usePageLocale } from "@/lib/pageLocale";
 import {
+  defaultGuidesNeeded,
   findVehicleRate,
   guideAmountForTravelers,
+  guideQuoteAmount,
+  isPerDayGuide,
 } from "@/lib/personalizedCatalog";
 import {
   activityPrice,
@@ -754,6 +757,8 @@ export default function CustomTripBuilder({
   const [vehiclePickup, setVehiclePickup] = useState<TransferPlace | "">("");
   const [vehicleDropoff, setVehicleDropoff] = useState<TransferPlace | "">("");
   const [guide, setGuide] = useState<GuideOptionId | "">("");
+  const [guideDays, setGuideDays] = useState(0);
+  const [guideCount, setGuideCount] = useState(1);
   const [cities, setCities] = useState<string[]>([]);
   const [activityIds, setActivityIds] = useState<string[]>([]);
   const [suggestion, setSuggestion] = useState("");
@@ -791,6 +796,20 @@ export default function CustomTripBuilder({
 
   const travelers = travelerCount({ adults, childrenUnder12, childrenUnder16 });
   const nights = nightsBetween(departureDate, returnDate);
+  const days = stayDays(nights, Boolean(departureDate && returnDate));
+
+  useEffect(() => {
+    if (days < 1) return;
+    setGuideDays((current) => {
+      if (current < 1) return days;
+      return Math.min(current, days);
+    });
+  }, [days]);
+
+  useEffect(() => {
+    setGuideCount(defaultGuidesNeeded(travelers));
+  }, [travelers]);
+
   const quote = useMemo(() => {
     if (!catalog) {
       return {
@@ -818,6 +837,8 @@ export default function CustomTripBuilder({
       vehiclePickup,
       vehicleDropoff,
       guide,
+      guideDays: isPerDayGuide(guide) ? guideDays : 0,
+      guideCount: isPerDayGuide(guide) ? guideCount : 1,
       activityIds,
     });
   }, [
@@ -833,6 +854,8 @@ export default function CustomTripBuilder({
     vehiclePickup,
     vehicleDropoff,
     guide,
+    guideDays,
+    guideCount,
     activityIds,
   ]);
 
@@ -878,11 +901,18 @@ export default function CustomTripBuilder({
       !vehiclePickup ||
       !vehicleDropoff ||
       !guide ||
+      (isPerDayGuide(guide) &&
+        (guideDays < 1 ||
+          guideCount < 1 ||
+          (days > 0 && guideDays > days))) ||
       cities.length === 0 ||
       activityIds.length === 0
     ) {
       setError(
-        "Complétez les dates, l’hébergement, le véhicule, le pick-up, le drop-off, le guide, une ville et au moins une activité."
+        isPerDayGuide(guide) &&
+          (guideDays < 1 || guideCount < 1 || (days > 0 && guideDays > days))
+          ? "Indiquez le nombre de jours et de guides, dans la durée du séjour."
+          : "Complétez les dates, l’hébergement, le véhicule, le pick-up, le drop-off, le guide, une ville et au moins une activité."
       );
       return;
     }
@@ -914,6 +944,8 @@ export default function CustomTripBuilder({
           vehiclePickup,
           vehicleDropoff,
           guide,
+          guideDays: isPerDayGuide(guide) ? guideDays : undefined,
+          guideCount: isPerDayGuide(guide) ? guideCount : undefined,
           cities,
           activityIds,
           suggestion,
@@ -941,7 +973,6 @@ export default function CustomTripBuilder({
   }
 
   const selectedCities = catalog?.cities.filter((city) => cities.includes(city.id)) ?? [];
-  const days = stayDays(nights, Boolean(departureDate && returnDate));
   const selectedLodging = catalog?.accommodations.find((item) => item.id === accommodation);
   const selectedLodgingPrice = selectedLodging?.prices.find(
     (item) => item.id === accommodationPriceId
@@ -950,7 +981,13 @@ export default function CustomTripBuilder({
   const selectedGuide = catalog?.guides.find((item) => item.id === guide);
   const quiDone = travelers >= 1 && Boolean(departureDate && returnDate);
   const sejourDone = Boolean(accommodation && accommodationPriceId && activityIds.length);
-  const servicesDone = Boolean(vehicle && vehiclePickup && vehicleDropoff && guide);
+  const servicesDone = Boolean(
+    vehicle &&
+      vehiclePickup &&
+      vehicleDropoff &&
+      guide &&
+      (!isPerDayGuide(guide) || (guideDays >= 1 && guideCount >= 1))
+  );
   const contactDone = Boolean(name.trim() && isValidInternationalPhone(phone));
 
   return (
@@ -1204,11 +1241,15 @@ export default function CustomTripBuilder({
           id="chapitre-services"
           kicker="Services"
           title="Véhicule et guide"
-          hint="Le véhicule sur place est facturé par ville d’activité, pas sur tout le séjour. Pick-up et drop-off s’ajoutent à part."
+          hint="Le véhicule sur place est facturé par ville d’activité. Sans guide : forfait d’organisation. Avec guide : tarif par jour et par guide, selon le nombre de jours et de guides."
           done={servicesDone}
           summary={
             servicesDone
-              ? `${selectedVehicle?.label ?? ""} · Pick-up ${vehiclePickup === "airport" ? "aéroport" : "gare"} · Drop-off ${vehicleDropoff === "airport" ? "aéroport" : "gare"} · ${selectedGuide?.label ?? ""}`
+              ? `${selectedVehicle?.label ?? ""} · Pick-up ${vehiclePickup === "airport" ? "aéroport" : "gare"} · Drop-off ${vehicleDropoff === "airport" ? "aéroport" : "gare"} · ${selectedGuide?.label ?? ""}${
+                  isPerDayGuide(guide) && guideDays > 0
+                    ? ` · ${guideDays} jour${guideDays > 1 ? "s" : ""} · ${Math.max(guideCount, 1)} guide${guideCount > 1 ? "s" : ""}`
+                    : ""
+                }`
               : undefined
           }
         >
@@ -1292,7 +1333,18 @@ export default function CustomTripBuilder({
             {(catalog?.guides ?? []).map((option) => {
               const Icon = guideIcons[option.id as keyof typeof guideIcons] ?? UserCheck;
               const selected = guide === option.id;
-              const amount = guideAmountForTravelers(option, travelers);
+              const rate = guideAmountForTravelers(option, travelers);
+              const perDay = isPerDayGuide(option.id);
+              const billedDays = perDay ? Math.max(guideDays, days, 1) : 0;
+              const billedGuides = perDay ? Math.max(guideCount, 1) : 1;
+              const total = guideQuoteAmount(
+                option,
+                travelers,
+                billedDays,
+                billedGuides
+              );
+              const peopleMeta =
+                travelers <= 2 ? "Tarif 1 à 2 personnes" : "Tarif 3 personnes et plus";
               return (
                 <ChoiceCard
                   key={option.id}
@@ -1301,27 +1353,61 @@ export default function CustomTripBuilder({
                   title={option.label}
                   description={option.description}
                   price={
-                    option.id === "none"
-                      ? "Inclus"
-                      : amount > 0
-                        ? formatPrice(amount)
-                        : "À confirmer"
+                    rate > 0
+                      ? formatPrice(perDay ? rate : total)
+                      : "À confirmer"
                   }
                   priceSuffix={
-                    option.id !== "none" && amount > 0 ? "FCFA" : undefined
+                    rate > 0
+                      ? perDay
+                        ? "FCFA / jour / guide"
+                        : "FCFA"
+                      : undefined
                   }
                   meta={
                     option.id === "none"
-                      ? "Aucun frais"
-                      : travelers <= 2
-                        ? "Tarif 1 à 2 personnes"
-                        : "Tarif 3 personnes et plus"
+                      ? "Organisation du séjour"
+                      : perDay && total > 0 && billedDays > 0
+                        ? `${billedGuides} guide${billedGuides > 1 ? "s" : ""} · ${billedDays} jour${billedDays > 1 ? "s" : ""} · ${formatPrice(total)} FCFA`
+                        : peopleMeta
                   }
-                  onClick={() => setGuide(option.id)}
+                  onClick={() => {
+                    setGuide(option.id);
+                    if (perDay) {
+                      setGuideDays((current) =>
+                        current > 0 ? current : Math.max(days, 1)
+                      );
+                      setGuideCount((current) =>
+                        current > 0 ? current : defaultGuidesNeeded(travelers)
+                      );
+                    }
+                  }}
                 />
               );
             })}
           </div>
+          {isPerDayGuide(guide) ? (
+            <div className="mt-4 grid max-w-2xl gap-3 sm:grid-cols-2">
+              <Stepper
+                label="Jours avec guide"
+                hint={
+                  days > 0
+                    ? `Par jour. Séjour : ${days} jour${days > 1 ? "s" : ""}.`
+                    : "Par jour. Choisissez d’abord les dates du séjour."
+                }
+                value={guideDays > 0 ? guideDays : Math.max(days, 1)}
+                onChange={(value) =>
+                  setGuideDays(Math.max(1, days > 0 ? Math.min(value, days) : value))
+                }
+              />
+              <Stepper
+                label="Nombre de guides"
+                hint="1 guide pour 1 à 2 personnes. Le montant s’ajoute au total selon les jours et le nombre de guides."
+                value={Math.max(guideCount, 1)}
+                onChange={(value) => setGuideCount(Math.max(1, Math.min(10, value)))}
+              />
+            </div>
+          ) : null}
         </Chapter>
 
         <Chapter

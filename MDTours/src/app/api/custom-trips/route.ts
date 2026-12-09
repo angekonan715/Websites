@@ -8,8 +8,18 @@ import {
   updateCustomTrip,
 } from "@/lib/store";
 import { sendCustomTripQuoteEmail } from "@/lib/email";
-import { isGuideOptionId, isTransferPlace } from "@/lib/personalizedCatalog";
-import { buildPersonalizedQuote, travelerCount } from "@/lib/personalizedQuote";
+import {
+  defaultGuidesNeeded,
+  isGuideOptionId,
+  isPerDayGuide,
+  isTransferPlace,
+} from "@/lib/personalizedCatalog";
+import {
+  buildPersonalizedQuote,
+  nightsBetween,
+  stayDays,
+  travelerCount,
+} from "@/lib/personalizedQuote";
 import { isOwnBooking } from "@/lib/records";
 import type { CustomTripRequest, GuideOptionId } from "@/lib/types";
 
@@ -54,6 +64,8 @@ export async function POST(request: Request) {
       vehiclePickup?: string;
       vehicleDropoff?: string;
       guide?: string;
+      guideDays?: number;
+      guideCount?: number;
       cities?: string[];
       activityIds?: string[];
       suggestion?: string;
@@ -124,6 +136,36 @@ export async function POST(request: Request) {
       );
     }
 
+    const stay = stayDays(
+      nightsBetween(departureDate, returnDate),
+      true
+    );
+    const requestedGuideDays = Number(body.guideDays ?? stay);
+    const guideDays = isPerDayGuide(guide.id)
+      ? requestedGuideDays
+      : 0;
+    const requestedGuideCount = Number(
+      body.guideCount ?? defaultGuidesNeeded(travelers)
+    );
+    const guideCount = isPerDayGuide(guide.id) ? requestedGuideCount : 1;
+    if (
+      isPerDayGuide(guide.id) &&
+      (!Number.isFinite(guideDays) ||
+        guideDays < 1 ||
+        guideDays > stay ||
+        !Number.isFinite(guideCount) ||
+        guideCount < 1 ||
+        guideCount > 10)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Indiquez le nombre de jours et de guides, dans la durée du séjour.",
+        },
+        { status: 400 }
+      );
+    }
+
     const quote = buildPersonalizedQuote(catalog, {
       adults,
       childrenUnder12,
@@ -136,6 +178,8 @@ export async function POST(request: Request) {
       vehiclePickup,
       vehicleDropoff,
       guide: guide.id as GuideOptionId,
+      guideDays,
+      guideCount,
       activityIds,
     });
 
@@ -166,6 +210,8 @@ export async function POST(request: Request) {
       vehiclePickup,
       vehicleDropoff,
       guide: guide.id,
+      guideDays: isPerDayGuide(guide.id) ? guideDays : undefined,
+      guideCount: isPerDayGuide(guide.id) ? guideCount : undefined,
       cities,
       activityIds,
       nights: quote.nights,

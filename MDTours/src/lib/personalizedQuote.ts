@@ -1,8 +1,9 @@
 import {
   findTransferRate,
   findVehicleRate,
-  guideAmountForTravelers,
+  guideQuoteAmount,
   isGuideOptionId,
+  isPerDayGuide,
   isTransferPlace,
   TRANSFER_PLACE_LABELS,
   transferServiceId,
@@ -27,6 +28,8 @@ export interface QuoteInput {
   vehiclePickup: TransferPlace | "";
   vehicleDropoff: TransferPlace | "";
   guide: GuideOptionId | "";
+  guideDays?: number;
+  guideCount?: number;
   activityIds: string[];
 }
 
@@ -88,6 +91,7 @@ export function buildPersonalizedQuote(
     vehicleDropoffLabel: "",
     guideId: "none",
     guideLabel: "",
+    guideDays: 0,
   };
 
   let accommodationTotal = 0;
@@ -201,22 +205,44 @@ export function buildPersonalizedQuote(
     ? catalog.guides.find((item) => item.id === input.guide)
     : undefined;
   if (guide) {
-    guideTotal = guideAmountForTravelers(guide, travelers);
-    if (guide.id !== "none" && guideTotal > 0) {
+    const perDay = isPerDayGuide(guide.id);
+    const requestedDays = Math.max(0, Number(input.guideDays ?? 0));
+    const billedDays = perDay
+      ? Math.max(0, requestedDays > 0 ? requestedDays : days)
+      : 0;
+    const billedGuides = perDay
+      ? Math.max(1, Number(input.guideCount ?? 0) || 1)
+      : 1;
+    guideTotal = guideQuoteAmount(guide, travelers, billedDays, billedGuides);
+    if (guideTotal > 0) {
       const band = (guide.prices ?? []).find(
         (item) => travelers >= item.minPeople && travelers <= item.maxPeople
       );
-      const peopleNote = band
-        ? ` · ${band.minPeople === 1 ? "1 à 2 pers." : `${band.minPeople} pers. et plus`}`
-        : "";
+      const peopleNote =
+        perDay
+          ? ""
+          : band
+            ? ` · ${band.minPeople === 1 ? "1 à 2 pers." : `${band.minPeople} pers. et plus`}`
+            : "";
+      const dayNote = perDay && billedDays > 0
+        ? ` · ${billedDays} jour${billedDays > 1 ? "s" : ""}`
+        : guide.id === "none"
+          ? " · organisation"
+          : "";
+      const countNote =
+        perDay && billedGuides > 0
+          ? ` · ${billedGuides} guide${billedGuides > 1 ? "s" : ""}`
+          : "";
       breakdown.push({
         id: `guide-${guide.id}`,
-        label: `${guide.label}${peopleNote}`,
+        label: `${guide.label}${dayNote}${countNote}${peopleNote}`,
         amount: guideTotal,
       });
     }
     selections.guideId = guide.id;
     selections.guideLabel = guide.label;
+    selections.guideDays = perDay ? billedDays : undefined;
+    selections.guideCount = perDay ? billedGuides : undefined;
   }
 
   return {

@@ -57,7 +57,7 @@ export const DEFAULT_GUIDES: CatalogGuideOption[] = [
   {
     id: "none",
     label: "Sans guide",
-    description: "Vous organisez les visites sur place.",
+    description: "MD Tours organise le séjour. Les visites sur place se font sans accompagnateur.",
     amount: 0,
     prices: DEFAULT_GUIDE_PRICES.map((item) => ({ ...item })),
   },
@@ -71,7 +71,7 @@ export const DEFAULT_GUIDES: CatalogGuideOption[] = [
   {
     id: "with_guide",
     label: "Avec guide",
-    description: "Un guide vous accompagne pendant le séjour.",
+    description: "Un guide vous accompagne. Le tarif est par jour et par guide, selon les jours et le nombre de guides.",
     amount: 0,
     prices: DEFAULT_GUIDE_PRICES.map((item) => ({ ...item })),
   },
@@ -328,13 +328,12 @@ export function normalizePersonalizedCatalog(raw: unknown): PersonalizedCatalog 
             { minPeople: 1, maxPeople: 2, amount: legacyAmount },
             { minPeople: 3, maxPeople: 20, amount: 0 },
           ];
-    const isFree = defaults.id === "none";
     return {
       ...defaults,
       label: text(current?.label, defaults.label),
-      description: text(current?.description, defaults.description),
-      amount: isFree ? 0 : legacyAmount,
-      prices: isFree ? prices.map((price) => ({ ...price, amount: 0 })) : prices,
+      description: defaults.description,
+      amount: legacyAmount,
+      prices,
     };
   });
 
@@ -390,18 +389,47 @@ export function isGuideOptionId(value: string | undefined): value is GuideOption
   return !!value && GUIDE_IDS.includes(value as GuideOptionId);
 }
 
+export function isPerDayGuide(id: GuideOptionId | "") {
+  return id === "with_guide";
+}
+
+export function defaultGuidesNeeded(travelers: number) {
+  if (travelers < 1) return 1;
+  return Math.max(1, Math.ceil(travelers / 2));
+}
+
 export function guideAmountForTravelers(
   guide: CatalogGuideOption | undefined,
   travelers: number
 ) {
-  if (!guide || guide.id === "none" || travelers < 1) return 0;
+  if (!guide || travelers < 1) return 0;
   const prices = guide.prices ?? [];
+  if (isPerDayGuide(guide.id)) {
+    const perGuide = prices.find((item) => item.minPeople === 1)?.amount ?? 0;
+    if (perGuide > 0) return perGuide;
+    const larger = prices.find((item) => item.minPeople === 3)?.amount ?? 0;
+    return money(larger > 0 ? larger : guide.amount);
+  }
   const band = prices.find(
     (item) => travelers >= item.minPeople && travelers <= item.maxPeople
   );
   if (band && band.amount > 0) return band.amount;
   const firstBand = prices.find((item) => item.minPeople === 1);
   return money(firstBand?.amount ?? guide.amount);
+}
+
+export function guideQuoteAmount(
+  guide: CatalogGuideOption | undefined,
+  travelers: number,
+  days: number,
+  guideCount = 1
+) {
+  const rate = guideAmountForTravelers(guide, travelers);
+  if (!guide || rate <= 0) return 0;
+  if (isPerDayGuide(guide.id)) {
+    return rate * Math.max(0, days) * Math.max(1, guideCount);
+  }
+  return rate;
 }
 
 export function tripChoiceSummary(item: CustomTripRequest) {
@@ -417,7 +445,17 @@ export function tripChoiceSummary(item: CustomTripRequest) {
       ]
         .filter(Boolean)
         .join(" · "),
-      sel.guideLabel,
+      [
+        sel.guideLabel,
+        sel.guideDays
+          ? `${sel.guideDays} jour${sel.guideDays > 1 ? "s" : ""}`
+          : "",
+        sel.guideCount
+          ? `${sel.guideCount} guide${sel.guideCount > 1 ? "s" : ""}`
+          : "",
+      ]
+        .filter(Boolean)
+        .join(" · "),
     ]
       .filter(Boolean)
       .join(" · ");

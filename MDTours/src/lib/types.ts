@@ -282,6 +282,8 @@ export interface QuoteSelections {
   vehicleDestinationLabel?: string;
   guideId: GuideOptionId;
   guideLabel: string;
+  guideDays?: number;
+  guideCount?: number;
 }
 
 export interface PersonalizedQuote {
@@ -399,6 +401,8 @@ export interface CustomTripRequest {
   vehiclePickup?: TransferPlace;
   vehicleDropoff?: TransferPlace;
   guide?: GuideOptionId;
+  guideDays?: number;
+  guideCount?: number;
   cities?: string[];
   activityIds?: string[];
   nights?: number;
