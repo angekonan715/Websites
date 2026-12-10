@@ -1,6 +1,7 @@
 import nodemailer from "nodemailer";
 import type SMTPTransport from "nodemailer/lib/smtp-transport";
 import { agencyContact, formatPrice, reservationStatusLabel } from "@/data/home";
+import { customTripActivityLines } from "@/lib/personalizedCatalog";
 import type { CustomTripRequest, Destination, Reservation, ReservationStatus } from "@/lib/types";
 
 const ATTEMPT_TIMEOUT_MS = 8_000;
@@ -603,6 +604,10 @@ export async function sendCustomTripQuoteEmail(trip: CustomTripRequest) {
   const lines = (trip.quote?.breakdown ?? [])
     .map((line) => `• ${line.label} : ${formatPrice(line.amount)} FCFA`)
     .join("\n");
+  const activityLines = customTripActivityLines(trip);
+  const activityBlock = activityLines.length
+    ? [`Activités :`, ...activityLines.map((line) => `• ${line}`), ""].join("\n")
+    : "";
 
   const text = [
     `Bonjour ${trip.name},`,
@@ -610,9 +615,11 @@ export async function sendCustomTripQuoteEmail(trip: CustomTripRequest) {
     "Voici le devis de votre voyage personnalisé MD Tours.",
     "",
     `Référence : ${trip.reference}`,
-    `Destination : ${trip.destination}`,
+    `Villes : ${trip.destination}`,
     `Dates : ${departure} → ${back}`,
     `Voyageurs : ${trip.adults} adulte(s), ${trip.childrenUnder12} enfant(s) -12 ans, ${trip.childrenUnder16} enfant(s) -16 ans`,
+    "",
+    activityBlock.trimEnd(),
     "",
     lines,
     "",
@@ -626,7 +633,13 @@ export async function sendCustomTripQuoteEmail(trip: CustomTripRequest) {
   const htmlLines = (trip.quote?.breakdown ?? [])
     .map(
       (line) =>
-        `<tr><td style="padding:6px 0;color:#666">${line.label}</td><td style="padding:6px 0;text-align:right;font-weight:bold">${formatPrice(line.amount)} FCFA</td></tr>`
+        `<tr><td style="padding:6px 0;color:#666">${escapeHtml(line.label)}</td><td style="padding:6px 0;text-align:right;font-weight:bold">${formatPrice(line.amount)} FCFA</td></tr>`
+    )
+    .join("");
+  const htmlActivities = activityLines
+    .map(
+      (line) =>
+        `<tr><td colspan="2" style="padding:4px 0;color:#111827">${escapeHtml(line)}</td></tr>`
     )
     .join("");
 
@@ -634,12 +647,17 @@ export async function sendCustomTripQuoteEmail(trip: CustomTripRequest) {
     <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;color:#1A1A2E">
       <p style="color:#D99B15;font-weight:bold;letter-spacing:2px;font-size:12px">MD TOURS</p>
       <h1 style="font-size:22px;margin:8px 0 16px">Votre devis personnalisé</h1>
-      <p>Bonjour ${trip.name},</p>
+      <p>Bonjour ${escapeHtml(trip.name)},</p>
       <p>Voici le montant estimé de votre voyage, calculé selon vos choix.</p>
       <table style="width:100%;border-collapse:collapse;margin:20px 0">
-        <tr><td style="padding:8px 0;color:#666">Référence</td><td style="padding:8px 0;text-align:right;font-weight:bold">${trip.reference}</td></tr>
-        <tr><td style="padding:8px 0;color:#666">Destination</td><td style="padding:8px 0;text-align:right;font-weight:bold">${trip.destination}</td></tr>
-        <tr><td style="padding:8px 0;color:#666">Dates</td><td style="padding:8px 0;text-align:right;font-weight:bold">${departure} → ${back}</td></tr>
+        <tr><td style="padding:8px 0;color:#666">Référence</td><td style="padding:8px 0;text-align:right;font-weight:bold">${escapeHtml(trip.reference)}</td></tr>
+        <tr><td style="padding:8px 0;color:#666">Villes</td><td style="padding:8px 0;text-align:right;font-weight:bold">${escapeHtml(trip.destination)}</td></tr>
+        <tr><td style="padding:8px 0;color:#666">Dates</td><td style="padding:8px 0;text-align:right;font-weight:bold">${escapeHtml(departure)} → ${escapeHtml(back)}</td></tr>
+        ${
+          htmlActivities
+            ? `<tr><td colspan="2" style="padding:14px 0 4px;font-weight:bold;color:#1A1A2E">Activités</td></tr>${htmlActivities}`
+            : ""
+        }
         ${htmlLines}
         <tr><td style="padding:12px 0 0;font-weight:bold">Total estimé</td><td style="padding:12px 0 0;text-align:right;font-weight:bold;color:#D99B15">${formatPrice(trip.quote?.total ?? 0)} FCFA</td></tr>
       </table>
@@ -663,11 +681,18 @@ export async function sendCustomTripQuoteEmail(trip: CustomTripRequest) {
       lines: [
         `${trip.name} a reçu un devis.`,
         `Réf. ${trip.reference}`,
-        trip.destination,
+        trip.destination ? `Villes : ${trip.destination}` : "",
+        activityLines.length ? `Activités : ${activityLines.join(" · ")}` : "",
         `${departure} → ${back}`,
+        `${trip.adults} adulte(s), ${trip.childrenUnder12} enfant(s) -12 ans, ${trip.childrenUnder16} enfant(s) -16 ans`,
+        ...(trip.quote?.breakdown ?? []).map(
+          (line) => `${line.label} : ${formatPrice(line.amount)} FCFA`
+        ),
         `Total ${formatPrice(trip.quote?.total ?? 0)} FCFA`,
+        trip.phone ? `Tél. ${trip.phone}` : "",
         trip.email,
-      ],
+        trip.suggestion ? `Précision : ${trip.suggestion}` : "",
+      ].filter(Boolean),
       adminPath: "personnalise",
       replyTo: trip.email,
     });

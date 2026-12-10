@@ -1,6 +1,7 @@
 import {
   findTransferRate,
   findVehicleRate,
+  guideBandLabel,
   guideQuoteAmount,
   isGuideOptionId,
   isPerDayGuide,
@@ -12,6 +13,7 @@ import type {
   GuideOptionId,
   PersonalizedCatalog,
   PersonalizedQuote,
+  QuoteActivityChoice,
   QuoteSelections,
   TransferPlace,
 } from "./types";
@@ -92,6 +94,7 @@ export function buildPersonalizedQuote(
     guideId: "none",
     guideLabel: "",
     guideDays: 0,
+    activities: [],
   };
 
   let accommodationTotal = 0;
@@ -187,11 +190,18 @@ export function buildPersonalizedQuote(
 
   let activitiesTotal = 0;
   const selected = new Set(input.activityIds);
+  const chosenActivities: QuoteActivityChoice[] = [];
   for (const city of catalog.cities) {
     for (const activity of city.activities) {
       if (!selected.has(activity.id)) continue;
       const amount = activityPrice(activity, { adults, childrenUnder12, childrenUnder16 });
       activitiesTotal += amount;
+      chosenActivities.push({
+        id: activity.id,
+        name: activity.name,
+        city: city.name,
+        amount,
+      });
       breakdown.push({
         id: `activity-${activity.id}`,
         label: `${activity.name} (${city.name})`,
@@ -199,6 +209,7 @@ export function buildPersonalizedQuote(
       });
     }
   }
+  selections.activities = chosenActivities;
 
   let guideTotal = 0;
   const guide = isGuideOptionId(input.guide)
@@ -213,17 +224,9 @@ export function buildPersonalizedQuote(
     const billedGuides = perDay
       ? Math.max(1, Number(input.guideCount ?? 0) || 1)
       : 1;
-    guideTotal = guideQuoteAmount(guide, travelers, billedDays, billedGuides);
+    guideTotal = guideQuoteAmount(guide, travelers, perDay ? billedDays : days, billedGuides);
     if (guideTotal > 0) {
-      const band = (guide.prices ?? []).find(
-        (item) => travelers >= item.minPeople && travelers <= item.maxPeople
-      );
-      const peopleNote =
-        perDay
-          ? ""
-          : band
-            ? ` · ${band.minPeople === 1 ? "1 à 2 pers." : `${band.minPeople} pers. et plus`}`
-            : "";
+      const bandNote = ` · ${guideBandLabel(guide, travelers, days).replace(/^Tarif /, "")}`;
       const dayNote = perDay && billedDays > 0
         ? ` · ${billedDays} jour${billedDays > 1 ? "s" : ""}`
         : guide.id === "none"
@@ -235,7 +238,7 @@ export function buildPersonalizedQuote(
           : "";
       breakdown.push({
         id: `guide-${guide.id}`,
-        label: `${guide.label}${dayNote}${countNote}${peopleNote}`,
+        label: `${guide.label}${dayNote}${countNote}${bandNote}`,
         amount: guideTotal,
       });
     }

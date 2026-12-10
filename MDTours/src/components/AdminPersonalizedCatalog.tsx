@@ -905,57 +905,58 @@ export default function AdminPersonalizedCatalog() {
         id="admin-guide"
         step="3"
         title="Guide"
-        hint="Sans guide : forfait d’organisation. Avec guide : tarif par jour et par guide. Le devis multiplie jours × nombre de guides."
+        hint="Sans guide : forfait selon le nombre de personnes. Planification : forfait 1 à 4 jours, ou 5 jours et plus. Avec guide : tarif par jour (1 à 2, ou 3 à 6 personnes). À partir de 7 personnes : 2 guides. Les frais d’entrée du guide restent à la charge du client."
       >
         <form onSubmit={(event) => void saveGuides(event)}>
           <div className="grid gap-3 lg:grid-cols-3">
-            {catalog.guides.map((item) => (
+            {catalog.guides.map((item) => {
+              const bands =
+                item.id === "planning"
+                  ? [
+                      { min: 1, label: "1 à 4 jours" },
+                      { min: 5, label: "5 jours et plus" },
+                    ]
+                  : item.id === "with_guide"
+                    ? [
+                        { min: 1, label: "1 à 2 personnes" },
+                        { min: 3, label: "3 à 6 personnes" },
+                      ]
+                    : [
+                        { min: 1, label: "1 à 2 personnes" },
+                        { min: 3, label: "3 personnes et plus" },
+                      ];
+              return (
               <div key={item.id} className="rounded-2xl border border-gray-100 p-4 text-sm">
                 <p className="font-semibold text-navy">{item.label}</p>
                 <p className="mt-1 text-xs text-gray-500">{item.description}</p>
                 <p className="mt-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">
                   {item.id === "with_guide"
-                    ? "Tarif par jour, par guide"
+                    ? "Tarif par jour"
                     : item.id === "none"
                       ? "Forfait organisation"
-                      : "Forfait"}
+                      : "Forfait selon la durée"}
                 </p>
                 <div className="mt-2 grid gap-2">
-                  <label className="text-xs font-medium text-navy">
-                    {item.id === "with_guide"
-                      ? "1 guide (1 à 2 personnes)"
-                      : "1 à 2 personnes"}
-                    <input
-                      type="number"
-                      min={0}
-                      value={
-                        item.prices.find((price) => price.minPeople === 1)?.amount ?? 0
-                      }
-                      onChange={(e) =>
-                        setGuideBand(item.id, 1, Number(e.target.value || 0))
-                      }
-                      className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-gold"
-                    />
-                  </label>
-                  {item.id === "with_guide" ? null : (
-                  <label className="text-xs font-medium text-navy">
-                    3 personnes et plus
-                    <input
-                      type="number"
-                      min={0}
-                      value={
-                        item.prices.find((price) => price.minPeople === 3)?.amount ?? 0
-                      }
-                      onChange={(e) =>
-                        setGuideBand(item.id, 3, Number(e.target.value || 0))
-                      }
-                      className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-gold"
-                    />
-                  </label>
-                  )}
+                  {bands.map((band) => (
+                    <label key={`${item.id}-${band.min}`} className="text-xs font-medium text-navy">
+                      {band.label}
+                      <input
+                        type="number"
+                        min={0}
+                        value={
+                          item.prices.find((price) => price.minPeople === band.min)?.amount ?? 0
+                        }
+                        onChange={(e) =>
+                          setGuideBand(item.id, band.min, Number(e.target.value || 0))
+                        }
+                        className="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-gold"
+                      />
+                    </label>
+                  ))}
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
           <SavedButton saved={savedKey === "guides"} idle="Enregistrer le guide" />
         </form>

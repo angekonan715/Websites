@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { customTripStatusLabel, formatPrice } from "@/data/home";
 import { formatLongDate, usePageLocale } from "@/lib/pageLocale";
-import { tripChoiceSummary } from "@/lib/personalizedCatalog";
+import { customTripActivityLines, tripChoiceSummary } from "@/lib/personalizedCatalog";
 import type { CustomTripRequest } from "@/lib/types";
 
 export default function AdminCustomTrips() {
@@ -86,6 +86,11 @@ export default function AdminCustomTrips() {
                 <h3 className="mt-1 font-semibold text-navy">
                   {item.destination || item.travelKindLabel}
                 </h3>
+                {customTripActivityLines(item).length > 0 ? (
+                  <p className="mt-1 text-sm text-navy/80">
+                    Activités : {customTripActivityLines(item).join(" · ")}
+                  </p>
+                ) : null}
                 <p className="text-sm text-gray-500">
                   {item.name} · {item.phone} · {item.email}
                 </p>

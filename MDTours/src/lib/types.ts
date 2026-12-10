@@ -267,6 +267,13 @@ export interface QuoteLine {
   amount: number;
 }
 
+export interface QuoteActivityChoice {
+  id: string;
+  name: string;
+  city: string;
+  amount: number;
+}
+
 export interface QuoteSelections {
   accommodationId: string;
   accommodationLabel: string;
@@ -280,6 +287,7 @@ export interface QuoteSelections {
   vehicleDropoffLabel?: string;
   vehicleDestinationId?: string;
   vehicleDestinationLabel?: string;
+  activities?: QuoteActivityChoice[];
   guideId: GuideOptionId;
   guideLabel: string;
   guideDays?: number;

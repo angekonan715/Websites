@@ -30,7 +30,9 @@ import { formatLongDate, usePageLocale } from "@/lib/pageLocale";
 import {
   defaultGuidesNeeded,
   findVehicleRate,
+  GUIDE_ENTRANCE_NOTE,
   guideAmountForTravelers,
+  guideBandLabel,
   guideQuoteAmount,
   isPerDayGuide,
 } from "@/lib/personalizedCatalog";
@@ -1241,7 +1243,7 @@ export default function CustomTripBuilder({
           id="chapitre-services"
           kicker="Services"
           title="Véhicule et guide"
-          hint="Le véhicule sur place est facturé par ville d’activité. Sans guide : forfait d’organisation. Avec guide : tarif par jour et par guide, selon le nombre de jours et de guides."
+          hint="Le véhicule sur place est facturé par ville d’activité. Sans guide : forfait d’organisation. Planification : forfait selon la durée. Avec guide : tarif par jour selon le groupe. À partir de 7 personnes, 2 guides. Les frais d’entrée du guide (activités payantes) sont à votre charge."
           done={servicesDone}
           summary={
             servicesDone
@@ -1333,18 +1335,21 @@ export default function CustomTripBuilder({
             {(catalog?.guides ?? []).map((option) => {
               const Icon = guideIcons[option.id as keyof typeof guideIcons] ?? UserCheck;
               const selected = guide === option.id;
-              const rate = guideAmountForTravelers(option, travelers);
               const perDay = isPerDayGuide(option.id);
-              const billedDays = perDay ? Math.max(guideDays, days, 1) : 0;
+              const billedDays = perDay ? Math.max(guideDays, days, 1) : days;
               const billedGuides = perDay ? Math.max(guideCount, 1) : 1;
+              const rate = guideAmountForTravelers(option, travelers, billedDays);
               const total = guideQuoteAmount(
                 option,
                 travelers,
                 billedDays,
                 billedGuides
               );
-              const peopleMeta =
-                travelers <= 2 ? "Tarif 1 à 2 personnes" : "Tarif 3 personnes et plus";
+              const bandMeta = guideBandLabel(option, travelers, billedDays);
+              const withGuideTotal =
+                perDay && total > 0 && billedDays > 0
+                  ? `${billedGuides} guide${billedGuides > 1 ? "s" : ""} · ${billedDays} jour${billedDays > 1 ? "s" : ""} · ${formatPrice(total)} FCFA`
+                  : "";
               return (
                 <ChoiceCard
                   key={option.id}
@@ -1360,16 +1365,16 @@ export default function CustomTripBuilder({
                   priceSuffix={
                     rate > 0
                       ? perDay
-                        ? "FCFA / jour / guide"
+                        ? "FCFA / jour"
                         : "FCFA"
                       : undefined
                   }
                   meta={
                     option.id === "none"
                       ? "Organisation du séjour"
-                      : perDay && total > 0 && billedDays > 0
-                        ? `${billedGuides} guide${billedGuides > 1 ? "s" : ""} · ${billedDays} jour${billedDays > 1 ? "s" : ""} · ${formatPrice(total)} FCFA`
-                        : peopleMeta
+                      : perDay
+                        ? [withGuideTotal || bandMeta, GUIDE_ENTRANCE_NOTE].filter(Boolean).join(" ")
+                        : bandMeta
                   }
                   onClick={() => {
                     setGuide(option.id);
@@ -1402,7 +1407,7 @@ export default function CustomTripBuilder({
               />
               <Stepper
                 label="Nombre de guides"
-                hint="1 guide pour 1 à 2 personnes. Le montant s’ajoute au total selon les jours et le nombre de guides."
+                hint="1 guide jusqu’à 6 personnes. À partir de 7 personnes, 2 guides sont mis à disposition."
                 value={Math.max(guideCount, 1)}
                 onChange={(value) => setGuideCount(Math.max(1, Math.min(10, value)))}
               />
